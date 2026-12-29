@@ -21843,3 +21843,24 @@ Next user-side Windows / Go 1.26.5 Bash validation command (Go command only):
 ```bash
 go test ./... -count=1 -timeout=900s
 ```
+
+
+
+## 2026-12-29 — Reclassify WAL snapshot open stack from package-timeout evidence
+
+- [x] Read the latest root `debug.log` at remote `main` (blob `d3d8de2dcbd004eb6f7d81c7004d3ca89df00b4e`). Only `debug.log` exists among root-level `debug*.log` files.
+- [x] Confirm the user-run command was still `go test ./... -timeout=300s`, not the previously requested `-count=1 -timeout=900s`.
+- [x] Record that the root package was terminated at 304.770s while `TestHostArgumentTransactionRegistryWALCompactCheckpointPreservesCommitDecisionAcrossRestart` was active; all other listed packages reported `ok` (several cached).
+- [x] Inspect the test body and Windows relative-entry open path. The stack is inside `NtCreateFile` while opening the WAL snapshot during `OpenHostArgumentTransactionRegistryWAL` / `refreshFromDiskIfChanged`.
+- [x] Reclassify the stack correctly: the test itself is shown as running for approximately 1 second when the package-level 5-minute alarm fires. It may simply have started near the end of the package's 300-second budget. This is not sufficient evidence that `NtCreateFile` or this test independently hangs.
+- [x] Do not modify WAL production code or weaken the directory-relative open / identity / reparse-point protections based on this truncated stack.
+- [ ] Execute the previously requested uncached full-suite command with the full 900-second timeout. The current log does not contain that run.
+- [ ] If the 900-second run completes, classify the result from the Go package exit statuses. If it still times out at this test, reproduce the test alone with a suitable timeout and inspect a complete stack before changing the Windows handle/share-mode path.
+- [ ] Continue the separate `go vet` unsafe.Pointer audit only after grouping findings by conversion pattern and proving pointer lifetime/layout invariants; do not blanket-suppress diagnostics.
+- Validation boundary: the log and source were inspected remotely. No local Go tests or vet were executed by the assistant. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 Bash validation command (Go command only):
+
+```bash
+go test ./... -count=1 -timeout=900s
+```
