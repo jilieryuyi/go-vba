@@ -21725,3 +21725,18 @@ go test ./internal/runtime -run '^(TestCloneOwnedObjectReferencesPreservesNested
 ```bash
 go test ./internal/runtime -count=1 -timeout=300s
 ```
+
+
+## 2026-12-29 持续迭代记录：运行时整包回归失败分诊与 OLE DATE 边界修复
+
+- 用户回传的 `debug.log` 显示 `go test ./internal/runtime -count=1 -timeout=300s` 失败，运行时包报告 17 项失败；日志中的失败分组已开始逐项核对。其他 `debug1.log` 至 `debug5.log` 不存在。
+- 已确认 OLE DATE 下界语义与测试注释一致：下界 `-657435` 是开区间端点，不能接受该值本身。此前 `DateFromOADate` 使用严格小于判断，导致恰好等于下界时落入“近似下界舍入”分支并被错误接受。
+- 已修复 `internal/runtime/date.go`：将下界检查改为拒绝 `serial <= oaMinSerial`，保留紧邻下界上方值的既有毫秒舍入行为。修复提交：`688593413fe1ee7f4f07af9bccec70acdf5bb1e1`。
+- 其余失败尚未修改。初步审查发现部分失败涉及行为契约冲突或生命周期重试语义，不能直接通过放宽断言处理；后续需单独确认 ByRef 快照清理、动态 ByRef 深度限制、Windows VARIANTARG 失败清理顺序/支持范围、数值 Byte 边界、Like/Error 比较契约、并发对象释放以及嵌套 UDT 声明身份。
+- Windows WAL Writer Lease marker-removal hang 仍是独立待调查问题。
+
+下一条测试命令：
+
+```bash
+go test ./internal/runtime -run '^TestDateFromOADateCivilRangeBoundaries$' -count=1 -v -timeout=60s
+```
