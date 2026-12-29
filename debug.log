@@ -6,11 +6,13 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   50215f8b3..3eb4bf697  main       -> origin/main
-Updating 50215f8b3..3eb4bf697
+   c1fd97a76..9a517d8c9  main       -> origin/main
+Updating c1fd97a76..9a517d8c9
 Fast-forward
- DEVELOPMENT_PLAN.md | 29 +++++++++++++++++++++++++++++
- 1 file changed, 29 insertions(+)
+ DEVELOPMENT_PLAN.md                                | 22 +++++++++++
+ .../automation_marshaled_interface_windows.go      | 45 ++++++++++++++--------
+ .../automation_marshaled_interface_windows_test.go | 12 ++++++
+ 3 files changed, 64 insertions(+), 15 deletions(-)
 
 ===== exit 0 =====
 
@@ -48,8 +50,8 @@ internal\runtime\automation_interface_reference_windows.go:91:24: possible misus
 internal\runtime\automation_interface_reference_windows.go:95:23: possible misuse of unsafe.Pointer
 internal\runtime\automation_invoke_windows.go:89:24: possible misuse of unsafe.Pointer
 internal\runtime\automation_invoke_windows.go:93:24: possible misuse of unsafe.Pointer
-internal\runtime\automation_marshaled_interface_windows.go:230:25: possible misuse of unsafe.Pointer
-internal\runtime\automation_marshaled_interface_windows.go:247:25: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows.go:239:25: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows.go:256:25: possible misuse of unsafe.Pointer
 internal\runtime\automation_typelib_native_windows.go:102:24: possible misuse of unsafe.Pointer
 internal\runtime\automation_typelib_native_windows.go:114:24: possible misuse of unsafe.Pointer
 internal\runtime\automation_typelib_native_windows.go:252:34: possible misuse of unsafe.Pointer
@@ -194,17 +196,19 @@ internal\runtime\automation_invoke_windows_test.go:1353:36: possible misuse of u
 internal\runtime\automation_invoke_windows_test.go:1403:21: possible misuse of unsafe.Pointer
 internal\runtime\automation_invoke_windows_test.go:1404:26: possible misuse of unsafe.Pointer
 internal\runtime\automation_invoke_windows_test.go:1409:36: possible misuse of unsafe.Pointer
-internal\runtime\automation_marshaled_interface_windows_test.go:76:15: possible misuse of unsafe.Pointer
-internal\runtime\automation_marshaled_interface_windows_test.go:85:15: possible misuse of unsafe.Pointer
-internal\runtime\automation_marshaled_interface_windows_test.go:132:15: possible misuse of unsafe.Pointer
-internal\runtime\automation_marshaled_interface_windows_test.go:193:15: possible misuse of unsafe.Pointer
-internal\runtime\automation_marshaled_interface_windows_test.go:264:15: possible misuse of unsafe.Pointer
-internal\runtime\automation_marshaled_interface_windows_test.go:341:38: possible misuse of unsafe.Pointer
-internal\runtime\automation_marshaled_interface_windows_test.go:390:15: possible misuse of unsafe.Pointer
-internal\runtime\automation_marshaled_interface_windows_test.go:481:42: possible misuse of unsafe.Pointer
-internal\runtime\automation_marshaled_interface_windows_test.go:484:15: possible misuse of unsafe.Pointer
-internal\runtime\automation_marshaled_interface_windows_test.go:488:42: possible misuse of unsafe.Pointer
-internal\runtime\automation_marshaled_interface_windows_test.go:491:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:81:31: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:84:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:92:31: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:97:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:144:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:205:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:276:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:353:38: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:402:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:493:42: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:496:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:500:42: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:503:15: possible misuse of unsafe.Pointer
 internal\runtime\automation_native_reference_release_retry_windows_test.go:334:15: possible misuse of unsafe.Pointer
 internal\runtime\automation_native_reference_release_retry_windows_test.go:675:17: possible misuse of unsafe.Pointer
 internal\runtime\automation_native_reference_release_retry_windows_test.go:724:39: possible misuse of unsafe.Pointer
@@ -219,15 +223,15 @@ internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misus
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup$' -count=1 -v -timeout=180s =====
 === RUN   TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup
---- PASS: TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup (0.10s)
+--- PASS: TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup (0.14s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.458s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	3.142s
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^TestNativeAutomationEventSource' -count=1 -v -timeout=240s =====
 === RUN   TestNativeAutomationEventSourceCleanupErrorSerializesConcurrentRetries
---- PASS: TestNativeAutomationEventSourceCleanupErrorSerializesConcurrentRetries (0.13s)
+--- PASS: TestNativeAutomationEventSourceCleanupErrorSerializesConcurrentRetries (0.05s)
 === RUN   TestNativeAutomationEventSourcesDetectsAmbiguousEventNames
 --- PASS: TestNativeAutomationEventSourcesDetectsAmbiguousEventNames (0.00s)
 === RUN   TestNativeAutomationEventSourcesRoutesUniqueNames
@@ -269,6 +273,6 @@ ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.458s
 === RUN   TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle
 --- PASS: TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle (0.01s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	1.811s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.323s
 
 ===== exit 0 =====
