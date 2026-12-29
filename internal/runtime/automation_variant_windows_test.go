@@ -334,53 +334,41 @@ func TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray
 	}
 	var scope AutomationResourceScope
 	var arraySlot uintptr
-	var bufferBase uintptr
-	var offsets []uintptr
-	failedArrayClear := false
+	var arrayClearPointers []uintptr
 	variantClearCall = func(pointer unsafe.Pointer) uintptr {
-		if bufferBase == 0 && AutomationVARTYPE((*nativeVARIANTARGLayout)(pointer).vt) != AutomationVTEmpty {
-			// SAFEARRAY construction clears temporary element VARIANTs before
-			// the argument buffer is rolled back. Ignore those stack-local
-			// temporaries until Buffer.Clear reaches its final empty slot.
+		layout := (*nativeVARIANTARGLayout)(pointer)
+		if AutomationVARTYPE(layout.vt) != AutomationVTArray|AutomationVTVariant {
+			// SAFEARRAY construction clears temporary scalar VARIANTs before
+			// the completed array is transferred into the argument buffer.
 			return originalClear(pointer)
 		}
-		if bufferBase == 0 {
-			// Buffer.Clear traverses from the last slot, which is still VT_EMPTY
-			// because the later argument failed before it could be marshalled.
-			bufferBase = uintptr(pointer) - 2*NativeAutomationVariantArgSize()
-		}
-		offset := uintptr(pointer) - bufferBase
-		offsets = append(offsets, offset)
-		if offset == 0 {
+		if arraySlot == 0 {
 			arraySlot = uintptr(pointer)
-			if !failedArrayClear {
-				failedArrayClear = true
-				return uintptr(uint32(0x80004005))
-			}
+		} else if arraySlot != uintptr(pointer) {
+			t.Errorf("array VariantClear pointer=%#x, want original slot %#x", pointer, arraySlot)
+		}
+		arrayClearPointers = append(arrayClearPointers, uintptr(pointer))
+		if len(arrayClearPointers) == 1 {
+			return uintptr(uint32(0x80004005))
 		}
 		return originalClear(pointer)
 	}
 	if _, err := BuildNativeAutomationVariantArgBuffer(values, &scope); err == nil {
 		t.Fatal("unsupported trailing dispatch argument unexpectedly marshalled")
 	}
-	if !failedArrayClear || arraySlot == 0 {
-		t.Fatal("partial build did not attempt cleanup of the transferred SAFEARRAY slot")
+	if arraySlot == 0 || len(arrayClearPointers) != 1 {
+		t.Fatalf("partial build array cleanup pointers=%#v, want one attempt for the transferred SAFEARRAY slot", arrayClearPointers)
 	}
 	// The failed immediate cleanup must remain registered with the caller's
 	// scope; closing it retries the same array-bearing VARIANTARG.
 	if err := scope.Close(); err != nil {
 		t.Fatalf("resource-scope retry after partial argument build: %v", err)
 	}
-	if len(offsets) != 4 {
-		t.Fatalf("VariantClear calls=%d offsets=%v, want 4 calls (empty, scalar BSTR, array failure, array retry)", len(offsets), offsets)
+	if len(arrayClearPointers) != 2 || arrayClearPointers[1] != arraySlot {
+		t.Fatalf("array VariantClear pointers=%#v, want the same slot retried once at %#x", arrayClearPointers, arraySlot)
 	}
-	if offsets[0] != 2*NativeAutomationVariantArgSize() ||
-		offsets[1] != NativeAutomationVariantArgSize() ||
-		offsets[2] != 0 || offsets[3] != 0 {
-		t.Fatalf("VariantClear offsets=%v, want reverse-order [2*stride, stride, 0, 0]", offsets)
-	}
-	if err := scope.Close(); err != nil || len(offsets) != 4 {
-		t.Fatalf("scope Close after successful retry: err=%v offsets=%v", err, offsets)
+	if err := scope.Close(); err != nil || len(arrayClearPointers) != 2 {
+		t.Fatalf("scope Close after successful retry: err=%v pointers=%#v", err, arrayClearPointers)
 	}
 }
 
