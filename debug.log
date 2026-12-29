@@ -5,48 +5,22 @@ Updated 0 paths from the index
 ===== exit 0 =====
 
 ===== git pull =====
-From https://github.com/jilieryuyi/go-vba
-   45fe8dea8..c64469dd4  main       -> origin/main
-Updating 45fe8dea8..c64469dd4
-Fast-forward
- DEVELOPMENT_PLAN.md                                | 48 ++++++++++++++++++++++
- .../runtime/automation_variant_windows_test.go     |  8 ++--
- internal/runtime/coercion_test.go                  |  6 +++
- internal/runtime/comparison_test.go                | 15 ++++---
- 4 files changed, 68 insertions(+), 9 deletions(-)
+Already up to date.
 
 ===== exit 0 =====
 
-===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow|TestLikeRejectsMalformedPatternsAndTypes|TestCompareValuesPropagatesSingleErrorOperand|TestNativeAutomationVariantArgBufferCleansPartialBuild|TestNativeAutomationVariantArgBufferRetriesOnlyFailedClear|TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray|TestNativeAutomationVariantDecimalUsesOverlayLayout|TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure|TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure)$' -count=1 -v -timeout=180s =====
-=== RUN   TestNativeAutomationVariantArgBufferCleansPartialBuild
---- PASS: TestNativeAutomationVariantArgBufferCleansPartialBuild (0.01s)
-=== RUN   TestNativeAutomationVariantArgBufferRetriesOnlyFailedClear
---- PASS: TestNativeAutomationVariantArgBufferRetriesOnlyFailedClear (0.00s)
+===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray|TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure|TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure)$' -count=1 -v -timeout=180s =====
 === RUN   TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray
     automation_variant_windows_test.go:361: partial build did not attempt cleanup of the transferred SAFEARRAY slot
---- FAIL: TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray (0.00s)
-=== RUN   TestNativeAutomationVariantDecimalUsesOverlayLayout
---- PASS: TestNativeAutomationVariantDecimalUsesOverlayLayout (0.00s)
+--- FAIL: TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray (0.01s)
 === RUN   TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure
     automation_variant_windows_test.go:864: buffer build error=<nil>, want second-slot marshal failure
 --- FAIL: TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure (0.00s)
 === RUN   TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure
     automation_variant_windows_test.go:944: buffer build error=<nil>, want third-slot marshal failure
 --- FAIL: TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure (0.00s)
-=== RUN   TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow
-=== RUN   TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow/Integer_minimum
-=== RUN   TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow/Integer_maximum
-=== RUN   TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow/Byte_maximum
---- PASS: TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow (0.00s)
-    --- PASS: TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow/Integer_minimum (0.00s)
-    --- PASS: TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow/Integer_maximum (0.00s)
-    --- PASS: TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow/Byte_maximum (0.00s)
-=== RUN   TestLikeRejectsMalformedPatternsAndTypes
---- PASS: TestLikeRejectsMalformedPatternsAndTypes (0.00s)
-=== RUN   TestCompareValuesPropagatesSingleErrorOperand
---- PASS: TestCompareValuesPropagatesSingleErrorOperand (0.00s)
 FAIL
-FAIL	github.com/jilieryuyi/go-vba/internal/runtime	3.025s
+FAIL	github.com/jilieryuyi/go-vba/internal/runtime	8.309s
 FAIL
 
 ===== exit 1 =====
