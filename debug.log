@@ -6,12 +6,12 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   04213a3a9..3220295e6  main       -> origin/main
-Updating 04213a3a9..3220295e6
+   fa03c5a2d..551980f6a  main       -> origin/main
+Updating fa03c5a2d..551980f6a
 Fast-forward
- DEVELOPMENT_PLAN.md                       | 15 +++++++++++++++
- internal/runtime/object_reference_test.go | 20 +++++++++++++++-----
- 2 files changed, 30 insertions(+), 5 deletions(-)
+ DEVELOPMENT_PLAN.md                       | 29 +++++++++++++++++++++++++++++
+ internal/runtime/object_reference_test.go | 14 +++++++-------
+ 2 files changed, 36 insertions(+), 7 deletions(-)
 
 ===== exit 0 =====
 
@@ -20,10 +20,18 @@ Already up to date.
 
 ===== exit 0 =====
 
-===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestObjectReferenceCloseStateRejectsReentrantRelease|TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts|TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError|TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic|TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease|TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestPendingCleanupCompletionNotifiesEveryRegisteredOwner|TestCloseOwnedObjectReferencesRejectsReentrantCloseAndMutation)$' -count=1 -v -timeout=90s =====
-# github.com/jilieryuyi/go-vba/internal/runtime [github.com/jilieryuyi/go-vba/internal/runtime.test]
-internal\runtime\object_reference_test.go:443:17: undefined: firstDone
-FAIL	github.com/jilieryuyi/go-vba/internal/runtime [build failed]
+===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestSetArrayAtRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestSetObjectReferenceRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestPendingCleanupCompletionNotifiesEveryRegisteredOwner)$' -count=1 -v -timeout=60s =====
+=== RUN   TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing
+    object_reference_test.go:460: first mutation returned before replaced reference Release began: VBA error 13: Type mismatch: type mismatch
+--- FAIL: TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing (5.00s)
+=== RUN   TestSetArrayAtRejectsConcurrentMutationWhilePreviousReferenceIsReleasing
+--- PASS: TestSetArrayAtRejectsConcurrentMutationWhilePreviousReferenceIsReleasing (0.00s)
+=== RUN   TestSetObjectReferenceRejectsConcurrentMutationWhilePreviousReferenceIsReleasing
+--- PASS: TestSetObjectReferenceRejectsConcurrentMutationWhilePreviousReferenceIsReleasing (0.00s)
+=== RUN   TestPendingCleanupCompletionNotifiesEveryRegisteredOwner
+--- PASS: TestPendingCleanupCompletionNotifiesEveryRegisteredOwner (0.00s)
+FAIL
+FAIL	github.com/jilieryuyi/go-vba/internal/runtime	7.623s
 FAIL
 
 ===== exit 1 =====
