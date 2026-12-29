@@ -22504,3 +22504,28 @@ Next focused validation after the implementation change:
 ```bash
 go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
 ```
+
+## 2026-12-30 — Class Race persists and root package test now times out
+
+- [x] Refresh `main` at `a47dd2072b0e4f383408c3fc93771b81b16a2ca0`. Compared with parent `5cdec10aac589432af736d18150a95a8dfc75206`, upload changes only root `debug.log`; no source/test/plan files changed. Root has one `debug*.log`, `debug.log` (51,028 bytes; 737 lines; blob SHA `4f762835b85f56a7a64121383a7b79e1167cac89`).
+- [x] `git checkout .` and `git pull` both exit 0; pull fast-forwarded from `de7781a44` to `5cdec10aa`.
+- [x] `go vet ./...` still exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics.
+- [x] `go test -timeout=60s` now fails (exit 1) due to test timeout at 60.191s while running `TestStoredPayloadRecoveryAfterActualProcessCrash`. The captured stack is in test cleanup: `testing.removeAll` -> `os.RemoveAll` / `os.removeAllFrom` -> Windows `internal/syscall/windows.Deleteat` -> `NtOpenFile`. This is a cleanup/filesystem stall, not a logged assertion failure; investigate handle lifetime and cleanup behavior rather than merely increasing the timeout.
+- [x] Focused Race command `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s` still fails (exit 1): 100 runs, 98 PASS, 2 FAIL, 7 Race reports; interpreter package duration 16.616s. Race stacks still identify `newClassInstanceDefinition` at `class_runtime.go:1931` (read), `:1932` (write), and `:1935` (deferred restore), called from `project_execution.go:532` and test workers at `class_runtime_test.go:303-307`.
+- [ ] Keep both issues open: (1) shared Class-construction state race; (2) root package process-crash recovery test cleanup timeout. Do not conflate the cleanup timeout with the Race failure.
+- [ ] For Class construction, isolate per-construction execution state while preserving context resource ownership, nested construction, rollback/cleanup retry, and host callback reentrancy. Avoid a coarse lock across callbacks. Require 100/100 focused Race passes with zero reports, then run interpreter Race suite.
+- [ ] For the root test timeout, inspect `TestStoredPayloadRecoveryAfterActualProcessCrash` and its temp-directory/resource cleanup path; identify which handle or child-process resource prevents Windows directory removal. Add a focused regression before rerunning the root package test.
+- [ ] Separately triage 197 unsafe-pointer vet findings by provenance and lifetime; do not suppress diagnostics or mechanically rewrite conversions.
+- Validation boundary: findings are from the uploaded Windows log. No local Go commands or source edits were performed in this environment. CI/Actions were not inspected.
+
+Focused Race validation after its code fix:
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+```
+
+Focused root timeout investigation/reproduction:
+
+```bash
+go test . -run '^TestStoredPayloadRecoveryAfterActualProcessCrash$' -count=1 -v -timeout=180s
+```
