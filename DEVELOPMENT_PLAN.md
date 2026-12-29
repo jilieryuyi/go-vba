@@ -21594,3 +21594,17 @@ go test . -run '^(TestPublicHostTransactionAdapterRetriesCloneRollbackAfterRelea
 go test ./internal/runtime -run '^(TestDetachOwnedObjectReferencesForTransfersNestedLeasesOutOfOwner|TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure|TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure|TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray|TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren|TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder)$' -count=1 -v -timeout=120s
   ```
 - Validation boundary: failure details are user-run and read from root `debug.log`; the corrections are test-fixture changes only. No Go tests were run in this environment. CI/Actions were not inspected.
+
+
+## 2026-12-29 — Validate corrected object-reference rollback fixtures
+
+- [x] Read the latest root `debug.log` at remote `main`. The six focused object-reference cleanup regressions all executed and passed on the user's Windows / Go 1.26.5 environment: detach nested leases, flat-array rollback, rollback Release failure reporting, nested UDT-array rollback, nested composite cleanup retry, and reverse-acquisition-order retry idempotence. The recorded package result is `ok github.com/jilieryuyi/go-vba/internal/runtime 2.714s`, with command exit 0.
+- [x] Confirm that the earlier six failures were test-fixture / assertion defects and that the corresponding corrections are now validated. No production implementation change was made in this fixture-correction batch.
+- [x] Confirm the only root-level test log present is `debug.log`; `debug1.log` through `debug4.log` are absent.
+- [ ] Continue the object-reference cleanup audit with the remaining owner-token pending-cleanup, panic-retry, external-pruning, and concurrent-close regressions. Do not infer full `internal/runtime` or repository-suite success from the six focused passes.
+- [ ] Keep the independent Windows WAL Writer Lease marker-removal hang on the outstanding investigation list; it is not covered by this runtime cleanup result.
+- Next user-side Windows / Go 1.26.5 Bash validation command (only the Go test invocation):
+  ```bash
+go test ./internal/runtime -run '^(TestOwnerTokenRetryPendingCleanupsRestoresBatchAdmissionAfterPanic|TestCloneOwnedObjectReferencesForPropagatesOneOwnerAcrossNestedVariantTree|TestOwnerTokenPrunesCleanupCompletedByEnvironmentQueue|TestObjectReferenceOwnerDoneWaitsForNonOwnerLeaseRollbackCleanup|TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic|TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress|TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress|TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress|TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup|TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback|TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanicNil|TestVariantCleanupStateRestoresDetachedBatchAfterReleasePanic|TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts|TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease|TestVariantCleanupDrainSerializesConcurrentDrains|TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce|TestOwnerTokenConcurrentPruneAndRetryPreservesDoneNotification)$' -count=1 -v -timeout=180s
+```
+- Validation boundary: the six PASS results are user-reported and read from root `debug.log`. The assistant did not execute Go tests. CI/Actions were not inspected.
