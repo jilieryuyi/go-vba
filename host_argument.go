@@ -1230,9 +1230,9 @@ func retryPendingCloneCleanupHandle(handle *runtime.PendingObjectReferenceCleanu
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			if cause, ok := recovered.(error); ok {
-				err = fmt.Errorf("pending clone cleanup Retry panicked: %w", cause)
+				err = fmt.Errorf("COM object Release panicked during clone rollback: %w", cause)
 			} else {
-				err = fmt.Errorf("pending clone cleanup Retry panicked: %v", recovered)
+				err = fmt.Errorf("COM object Release panicked during clone rollback: %v", recovered)
 			}
 		}
 	}()
