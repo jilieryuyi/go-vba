@@ -21864,3 +21864,22 @@ Next user-side Windows / Go 1.26.5 Bash validation command (Go command only):
 ```bash
 go test ./... -count=1 -timeout=900s
 ```
+
+
+## 2026-12-29 — Record uncached 900-second suite output and investigate runner exit status
+
+- [x] Refresh remote `main`: latest commit before this plan update was `763240ec0f582e6c4508b3b17e9bcaa16a4dec4c` (`debug test`), whose only change is the updated root `debug.log`; its parent is `ba534a80a154355e14181f51ead4a24a1700b4c0`.
+- [x] Read every root-level `debug*.log` file. Only `debug.log` exists (blob `a52f335e7db550d2ba5f4b45e43b12e4fb579f04`, 5,330 bytes).
+- [x] Record the latest `go test ./... -timeout=300s` failure: root package timeout at 301.140s while `TestVerifiedStaleWALWriterLeaseRejectsAmbiguousCompleteMarkers` was active. The captured goroutine is in `os.File.Close` / Windows `syscall.CloseHandle`, reached from the deferred close in `removeVerifiedStaleHostArgumentTransactionWALWriterLeaseWithSync` (writer-lease implementation around lines 524 and 646). The timeout reports the test/subtest as just starting (0s); this stack alone does not establish that the close operation or test independently hangs.
+- [x] Record the subsequent uncached `go test ./... -count=1 -timeout=900s` output: every package, including the root package, printed `ok`; root package duration was 313.977s. The surrounding runner nevertheless recorded `exit 1`. Preserve this as a runner/process-status discrepancy: the package output is positive evidence, but the logged outer exit status prevents claiming that the complete command conclusively exited successfully.
+- [x] Record that the final command was bare `go vet` (not `go vet ./...`) and the runner reported `exit 0`. This checks the current/root package pattern only; it does not resolve the previously recorded Windows `internal/runtime` unsafe.Pointer diagnostics from `go vet ./...`.
+- [x] Inspect the ambiguous-marker test and stale-lease cleanup path. The test deliberately verifies that invalid/ambiguous complete markers are not removed and preserved byte-for-byte. The implementation pins the parent directory, validates marker content, removes through the pinned directory, syncs it, and propagates close errors. Do not weaken these ownership, identity, validation, durability, or cleanup guarantees based only on the package-timeout stack.
+- [ ] Run the root package alone uncached with a 900-second timeout to determine whether its Go process exits successfully independently of the outer multi-package runner. If the runner again reports a nonzero status despite all root tests printing `ok`, capture the exact command result and process exit status before changing source.
+- [ ] Once the root-only status is resolved, resume the targeted Windows stale WAL writer-lease close/cleanup audit only if a focused reproduction demonstrates a failure; separately run `go vet ./...` when appropriate and continue the unsafe.Pointer review by conversion pattern, without blanket suppression.
+- Validation boundary: all test/vet results above were read from the user's remote `debug.log`; source and plan were inspected through the remote repository. No local Go tests or vet were executed by the assistant. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 Bash validation command (Go command only):
+
+```bash
+go test ./ -count=1 -timeout=900s
+```
