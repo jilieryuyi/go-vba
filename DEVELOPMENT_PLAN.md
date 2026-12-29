@@ -21921,3 +21921,22 @@ Next user-side Windows / Go 1.26.5 validation command (Go command only):
 ```bash
 go test ./... -count=1 -timeout=900s
 ```
+
+
+## 2026-12-29 — Recheck uploaded root test log and continue native type-library pointer audit
+
+- [x] Refresh remote `main`: the latest commit is `d0a20e6a629f73c792f26ebf3dbfe17a12d9b011` (message: test-log update); its only changed file is the root `debug.log`. The previous development-plan commit remains the parent history.
+- [x] Enumerate all root-level `debug*.log` files using a case-insensitive filename match. Only `debug.log` exists; its current blob SHA is `17685c2f5abcc981e674f90b00abf75c1802367c` (19,721 bytes).
+- [x] Read the complete uploaded log. It records `go test ./ -count=1 -timeout=900s` with package output `ok github.com/jilieryuyi/go-vba 270.660s` and runner `exit 0`. This is a successful root-package run only; it does not satisfy the pending all-package command `go test ./... -count=1 -timeout=900s`.
+- [x] The same log records `go vet ./...` ending with `exit 1` and the same 195 Windows `possible misuse of unsafe.Pointer` diagnostics (54 production / 141 test findings). No new failure class or reduction is demonstrated by this log.
+- [x] Continue source audit of `internal/runtime/automation_typelib_native_windows.go` at all production diagnostic locations. The inspected conversions fall into three groups: COM object/vtable dereferences from owned native interface pointers; descriptor/BSTR/ARRAYDESC/FUNCDESC/VARDESC views returned by COM and released through the matching ITypeInfo/ITypeLib release methods; and Go stack output parameters passed synchronously to COM via `SyscallN` with `runtime.KeepAlive` for the owning wrapper/input. The descriptor paths include explicit nil, alignment, count, and uintptr range checks in their shared validation helpers; flexible ARRAYDESC bounds and ELEMDESC parameter arrays check address arithmetic before creating slices.
+- [x] Audit conclusion for this pass: the inspected sites are consistent with native COM ABI ownership and scoped descriptor lifetimes; no specific Go-heap pointer escape, missing owner release, or arithmetic defect was established from the reviewed paths. The descriptor provider's actual allocation extent remains a COM-provider contract and cannot be proven from a raw pointer; existing advertised-count caps and address/alignment checks must be retained. Do not suppress vet globally or rewrite these native pointers as Go pointers merely to silence diagnostics.
+- [ ] Complete the pending uncached all-package Windows test run and inspect its raw process result: `go test ./... -count=1 -timeout=900s`.
+- [ ] Continue event-sink callback audit around the 20 production diagnostics, with particular attention to native callback pointer provenance, the VirtualAlloc object/vtable lifetime, DISPPARAMS/VARIANTARG bounds, and EXCEPINFO BSTR cleanup. Then audit the remaining production wrappers and the 141 test-only sites separately.
+- Validation boundary: all test/vet outputs and source were read from remote `main`; no local Go tests or vet were executed by the assistant. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 validation command (Go command only):
+
+```bash
+go test ./... -count=1 -timeout=900s
+```
