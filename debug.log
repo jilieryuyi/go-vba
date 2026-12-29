@@ -6,16 +6,26 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   d0a20e6a6..808502ad0  main       -> origin/main
-Updating d0a20e6a6..808502ad0
+   de9947894..5b46bea20  main       -> origin/main
+Updating de9947894..5b46bea20
 Fast-forward
- DEVELOPMENT_PLAN.md | 19 +++++++++++++++++++
- 1 file changed, 19 insertions(+)
+ DEVELOPMENT_PLAN.md | 20 ++++++++++++++++++++
+ 1 file changed, 20 insertions(+)
 
 ===== exit 0 =====
 
-===== C:\Program Files\Git\bin\bash.exe -c go test ./ -count=1 -timeout=900s =====
-ok  	github.com/jilieryuyi/go-vba	234.334s
+===== C:\Program Files\Git\bin\bash.exe -c go test ./... -count=1 -timeout=900s =====
+ok  	github.com/jilieryuyi/go-vba	159.962s
+ok  	github.com/jilieryuyi/go-vba/internal/ast	0.268s
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	4.186s
+ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.308s
+ok  	github.com/jilieryuyi/go-vba/internal/parser	0.380s
+ok  	github.com/jilieryuyi/go-vba/internal/project	0.343s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	6.516s
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.552s
+ok  	github.com/jilieryuyi/go-vba/internal/source	0.723s
+ok  	github.com/jilieryuyi/go-vba/internal/token	0.692s
+ok  	github.com/jilieryuyi/go-vba/internal/typelib	0.856s
 
 ===== exit 0 =====
 
@@ -218,17 +228,11 @@ internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misus
 
 ===== exit 1 =====
 
-===== C:\Program Files\Git\bin\bash.exe -c go test ./... -count=1 -timeout=900s =====
-ok  	github.com/jilieryuyi/go-vba	259.682s
-ok  	github.com/jilieryuyi/go-vba/internal/ast	0.670s
-ok  	github.com/jilieryuyi/go-vba/internal/interpreter	4.148s
-ok  	github.com/jilieryuyi/go-vba/internal/lexer	1.125s
-ok  	github.com/jilieryuyi/go-vba/internal/parser	1.226s
-ok  	github.com/jilieryuyi/go-vba/internal/project	1.210s
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	5.615s
-ok  	github.com/jilieryuyi/go-vba/internal/semantic	1.864s
-ok  	github.com/jilieryuyi/go-vba/internal/source	1.203s
-ok  	github.com/jilieryuyi/go-vba/internal/token	1.205s
-ok  	github.com/jilieryuyi/go-vba/internal/typelib	2.190s
+===== C:\Program Files\Git\bin\bash.exe -c go test ./ -count=1 -timeout=900s =====
+ok  	github.com/jilieryuyi/go-vba	221.422s
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go vet =====
 
 ===== exit 0 =====
