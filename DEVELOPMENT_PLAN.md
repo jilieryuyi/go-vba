@@ -22400,3 +22400,21 @@ Next user-side validation command after the source fix:
 ```bash
 go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
 ```
+
+## 2026-12-30 — Latest uploaded Race run still reproduces shared Class-construction state race
+
+- [x] Refresh remote `main` at `e1bfe270a1ff393a117a56870dcb7ae5149ee896`. Compared with parent `05f536aa267b18c5d6c9544de87b5b52922a5f9e`, this upload commit changes only root `debug.log`; no source, test, or plan files changed. `debug.log` is the only root-level `debug*.log` file (48,157 bytes; 674 lines; blob SHA `e22c5df0f8755e9a9941c03d2088e84d06d47fdd`).
+- [x] The uploaded log records `git checkout .` and `git pull` both exiting 0; pull fast-forwarded local `main` from `8ecc9d366` to `05f536aa2`.
+- [x] Re-run `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s`: failed (interpreter package 16.147s, exit 1). The log contains 98 passing iterations and 7 `WARNING: DATA RACE` reports; the race remains reproducible and the successful iterations do not clear it.
+- [x] Recount `go vet ./...`: 197 `possible misuse of unsafe.Pointer` diagnostics (54 production / 143 test-only), command exit 1.
+- [x] Re-inspect the current source: `newClassInstanceDefinition` still saves and replaces the shared `c.Variables` and `c.Options` before constructor execution, then restores them in a defer (`class_runtime.go` around lines 1931–1935). `newReferencedClassInstanceInTarget` releases `classRegistrationMu` before invoking this method (`project_execution.go` around line 532), so registration lookup locking does not protect this shared execution-state mutation.
+- [ ] Keep per-construction execution-state isolation as the active blocker. Trace every constructor path that reads or mutates Context-scoped execution state; preserve Context-owned resource registration, instance cleanup, constructor rollback, nested Class construction, and host-callback reentrancy. Do not hold a coarse Context mutex across callbacks.
+- [ ] Add regression coverage for concurrent construction, nested construction, constructor failure/cleanup retry, and reentrant host callbacks. Require the focused 100-iteration Race test and then the interpreter package Race suite to pass.
+- [ ] Continue the 197 unsafe-pointer vet findings as a separate provenance/lifetime audit; do not suppress diagnostics or mechanically rewrite pointer conversions.
+- Validation boundary: test and vet evidence is from the user's uploaded Windows / Go 1.26.5 root `debug.log`. The assistant inspected remote files/source only and did not execute Go tests or vet locally. No production or test source changes were made in this round. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 validation command after the source fix is implemented:
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+```
