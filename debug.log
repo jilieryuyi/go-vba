@@ -6,20 +6,19 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   77fea14ea..c2221d252  main       -> origin/main
-Updating 77fea14ea..c2221d252
+   45c2eecae..1139ed854  main       -> origin/main
+Updating 45c2eecae..1139ed854
 Fast-forward
- DEVELOPMENT_PLAN.md                                    | 18 ++++++++++++++++++
- .../runtime/automation_event_sources_windows_test.go   | 11 +++++++++++
- 2 files changed, 29 insertions(+)
+ DEVELOPMENT_PLAN.md | 29 +++++++++++++++++++++++++++++
+ 1 file changed, 29 insertions(+)
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle$' -count=1 -v -timeout=180s =====
 === RUN   TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle
---- PASS: TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle (0.06s)
+--- PASS: TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle (0.14s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.792s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.683s
 
 ===== exit 0 =====
 
