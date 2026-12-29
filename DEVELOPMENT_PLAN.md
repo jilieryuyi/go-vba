@@ -22434,3 +22434,20 @@ Next user-side Windows / Go 1.26.5 command to revalidate the active Race blocker
 ```bash
 go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
 ```
+
+## 2026-12-30 — Repeated vet-only upload; no new test evidence
+
+- [x] Refresh remote `main` at `cce89ebda2bf59c65ace89aa367ed876da45dba3`. Compared with parent `cd40031a9b81ac3788d81b9595ed4dfc8970a484`, the upload commit modifies only root `debug.log`; no source, test, or plan files changed. `debug.log` is the only root-level `debug*.log` file (19,781 bytes; 217 lines; blob SHA `329f14738c3e547800e63701d97902369c7c4c02`).
+- [x] Confirm `git checkout .` and `git pull` both exit 0; pull fast-forwarded local `main` to `cd40031a9`.
+- [x] Inspect all 217 lines: the only Go command recorded is `go vet ./...`, which exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics.
+- [x] Confirm no `go test` command, test result marker, or Race report is present in this log. This is absence of validation, not a test pass.
+- [ ] Keep the referenced-Class construction race open. The last actual focused Race evidence remains the earlier 100-iteration failure (98 passes, 2 failures, 7 Race reports); this upload does not rerun it.
+- [ ] After implementing per-construction execution-state isolation, run the focused 100-iteration Race test, then the interpreter package Race suite. Add/retain coverage for nested construction, constructor rollback and cleanup retry, and host-callback reentrancy. Do not hold a coarse lock across host callbacks.
+- [ ] Audit the 197 unsafe-pointer findings separately by provenance and lifetime; do not suppress diagnostics or mechanically rewrite conversions.
+- Validation boundary: evidence comes from the user's uploaded Windows / Go 1.26.5 root `debug.log`. Remote GitHub metadata/files were inspected; no local Go command was executed, and no production/test source changes were made. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 validation command for the active Race blocker:
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+```
