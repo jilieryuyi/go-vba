@@ -21960,3 +21960,24 @@ Next user-side Windows / Go 1.26.5 validation command (Go command only):
 ```bash
 go vet ./...
 ```
+
+
+
+## 2026-12-29 — Recheck latest vet log; audit remaining production COM wrappers
+
+- [x] Refresh remote `main`. The latest commit is `f839bbdcc3bc94b4eb433cca8d4c3aa401a05f65` (`debug test`), whose parent is the prior plan commit `5b46bea20cb9a5ec65768a62a2d9631cf700b320`; the new commit updates the root test log.
+- [x] Enumerate root-level names matching `/^debug.*\.log$/i`: only `debug.log` exists. Its current blob SHA is `7fab9ecc1c25f6e04381155ac640e19fce91e50e` (20,523 bytes).
+- [x] Read the uploaded log. `go test ./... -count=1 -timeout=900s` passed for root plus all ten internal packages; runner `exit 0`. `go test ./ -count=1 -timeout=900s` also passed (221.422s, runner `exit 0`).
+- [x] `go vet ./...` remains `exit 1` with 195 `possible misuse of unsafe.Pointer` diagnostics (54 production / 141 test-only, unchanged from the preceding run). A separate bare `go vet` invocation in the same log returned `exit 0`; it is not equivalent to the full `./...` check and does not clear the recorded findings.
+- [x] Audit all remaining 16 production diagnostic locations outside the already reviewed type-library and event-sink files: BSTR (1), ByRef (1), connection point (2), dispatch reference (1), generic interface reference (6), Invoke (2), marshaled interface (2), and IUnknown reference (1).
+- [x] Pointer provenance and lifetime review: BSTR payload views originate from SysAllocStringLen/COM-owned BSTR memory and are read using the native BSTR length; BSTR release/transfer remains with SysFreeString or VARIANT ownership. ByRef cell storage originates from CoTaskMemAlloc and is registered with the resource scope before initialization; the typed storage view is retained alongside the allocation owner, and cleanup remains retryable. Connection-point, dispatch, interface, and IUnknown object/vtable reads use COM-owned interface addresses. Invoke passes Go-owned output/argument structures synchronously through the Windows ABI and retains their owners with explicit KeepAlive calls; returned native BSTR/SAFEARRAY/interface resources are copied or attached to cleanup scopes. Marshaled-interface pointers are returned by COM unmarshaling and are either adopted into owned wrappers or released on validation failure.
+- [x] Bounds/lifetime review: the connection-point vtable helper checks NULL pointers, slot multiplication, and address addition overflow; ByRef allocations use explicit sizes for supported scalar/VARIANT/DECIMAL layouts; wrapper close/addref/release paths serialize ownership changes and preserve failed cleanup obligations. COM's actual object/BSTR allocation extents and validity of caller-provided native addresses remain ABI/provider contracts; Go cannot infer them from uintptr. No concrete Go-heap pointer escape, missing native release, or arithmetic defect was established in these 16 sites. These conversions are intentional native ABI boundaries; do not silence vet globally or convert native addresses into Go-managed pointers.
+- [ ] Next audit the 141 test-only findings, starting with shared COM fixture helpers; distinguish Go-backed test storage from native allocations and preserve fixture ownership/teardown semantics.
+- [ ] After any concrete correction, rerun the full uncached Windows package suite and `go vet ./...`. Current test baseline is green; full-package vet remains nonzero.
+- Validation boundary: source and test/vet logs were inspected from remote `main`; no local Go tests or vet were executed by the assistant. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 validation command (Go command only):
+
+```bash
+go vet ./...
+```
