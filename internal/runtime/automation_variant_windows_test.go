@@ -338,9 +338,15 @@ func TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray
 	var offsets []uintptr
 	failedArrayClear := false
 	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		if bufferBase == 0 && AutomationVARTYPE((*nativeVARIANTARGLayout)(pointer).vt) != AutomationVTEmpty {
+			// SAFEARRAY construction clears temporary element VARIANTs before
+			// the argument buffer is rolled back. Ignore those stack-local
+			// temporaries until Buffer.Clear reaches its final empty slot.
+			return originalClear(pointer)
+		}
 		if bufferBase == 0 {
-			// Buffer.Clear traverses from the last slot, so derive the
-			// contiguous buffer base from the first (highest) address.
+			// Buffer.Clear traverses from the last slot, which is still VT_EMPTY
+			// because the later argument failed before it could be marshalled.
 			bufferBase = uintptr(pointer) - 2*NativeAutomationVariantArgSize()
 		}
 		offset := uintptr(pointer) - bufferBase
@@ -856,7 +862,7 @@ func TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterL
 			Value:   []AutomationValue{{VARTYPE: AutomationVTI4, Value: int32(9)}},
 			Bounds:  []ArrayBound{{Lower: 0, Upper: 0}},
 		},
-		{VARTYPE: AutomationVTDecimal, Value: "1/2"}, // rejected after the first SAFEARRAY was transferred
+		{VARTYPE: AutomationVTUI4, Value: uint32(42)}, // valid Automation value, unsupported by native VARIANTARG marshalling
 	}
 	var scope AutomationResourceScope
 	_, err := BuildNativeAutomationVariantArgBuffer(values, &scope)
@@ -936,7 +942,7 @@ func TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInRever
 	values := []AutomationValue{
 		arrayValue(10),
 		arrayValue(20),
-		{VARTYPE: AutomationVTDecimal, Value: "1/2"},
+		{VARTYPE: AutomationVTUI4, Value: uint32(42)},
 	}
 	var scope AutomationResourceScope
 	_, err := BuildNativeAutomationVariantArgBuffer(values, &scope)
