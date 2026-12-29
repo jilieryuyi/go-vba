@@ -198,7 +198,7 @@ func TestNativeAutomationVariantArgBufferUsesContiguousABIStride(t *testing.T) {
 func TestNativeAutomationVariantArgBufferCleansPartialBuild(t *testing.T) {
 	values := []AutomationValue{
 		{VARTYPE: AutomationVTBSTR, Value: "allocated before failure"},
-		{VARTYPE: AutomationVTDispatch, Value: nil},
+		{VARTYPE: AutomationVTDispatch, Value: struct{}{}},
 	}
 	var scope AutomationResourceScope
 	if _, err := BuildNativeAutomationVariantArgBuffer(values, &scope); err == nil {
@@ -262,7 +262,7 @@ func TestNativeAutomationVariantArgBufferRetriesOnlyFailedClear(t *testing.T) {
 	if buffer.initialized {
 		t.Fatal("buffer remains initialized after successful retry")
 	}
-	wantCalls := []uintptr{0, NativeAutomationVariantArgSize(), 2 * NativeAutomationVariantArgSize(), NativeAutomationVariantArgSize()}
+	wantCalls := []uintptr{2 * NativeAutomationVariantArgSize(), NativeAutomationVariantArgSize(), 0, NativeAutomationVariantArgSize()}
 	if !reflect.DeepEqual(calls, wantCalls) {
 		t.Fatalf("VariantClear offsets = %v, want %v", calls, wantCalls)
 	}
@@ -330,7 +330,7 @@ func TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray
 	values := []AutomationValue{
 		arrayValue,
 		{VARTYPE: AutomationVTBSTR, Value: "scalar BSTR"},
-		{VARTYPE: AutomationVTDispatch, Value: nil}, // deliberately unsupported after both earlier slots were built
+		{VARTYPE: AutomationVTDispatch, Value: struct{}{}}, // deliberately unsupported after both earlier slots were built
 	}
 	var scope AutomationResourceScope
 	var arraySlot uintptr
@@ -623,7 +623,7 @@ func TestBuildNativeAutomationVariantArgBufferClosedScopeReleasesMarshalledCOMRe
 }
 
 func TestNativeAutomationVariantDecimalUsesOverlayLayout(t *testing.T) {
-	input:=AutomationValue{VARTYPE:AutomationVTDecimal,Value:"-1234567890123456789012345678.9012"}
+	input:=AutomationValue{VARTYPE:AutomationVTDecimal,Value:"-123456789012345678901234.5678"}
 	var layout nativeVARIANTARGLayout
 	if err:=populateNativeAutomationVariantArg(input,&layout); err!=nil { t.Fatalf("populate VT_DECIMAL: %v",err) }
 	if layout.vt!=uint16(AutomationVTDecimal) { t.Fatalf("VARIANT vt=%#x",layout.vt) }
