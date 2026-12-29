@@ -22234,3 +22234,22 @@ Next user-side Windows / Go 1.26.5 validation command (Go command only):
 ```bash
 go test ./internal/runtime -run '^(TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot|TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease|TestNativeAutomationMarshaledInterfaceRetainsFailedUnexpectedOutputRelease|TestNativeAutomationMarshaledInterfacePreservesCustomIID)$' -count=1 -v -timeout=180s
 ```
+
+
+## 2026-12-29 — Inspect latest uploaded log; marshaled-interface regressions still pending
+
+- [x] Read the new root `debug.log` (blob SHA `166c3afa9ff67c7e0d947e66e3cf01674a1df85e`). It is newer than the previous log. Root-level `debug1.log`, `debug2.log`, and `debug3.log` are absent.
+- [x] Confirm the user fast-forwarded `main` from `c1fd97a76` to plan commit `9a517d8c9`, so both marshaled-interface source and test changes are present locally.
+- [x] Re-read the full uploaded log: it contains no invocation or test output for any `TestNativeAutomationMarshaledInterface...` case. Therefore the focused callback-buffer regression requested in the previous plan entry has not yet been run; do not mark the pinning change validated.
+- [x] Confirm the event-source tests still pass in this log: `TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup` passed (package 3.142s, runner exit 0), and the full `^TestNativeAutomationEventSource` group passed (package 0.323s, runner exit 0).
+- [x] Recount the complete `go vet ./...` output from this log: 197 `possible misuse of unsafe.Pointer` diagnostics (54 production, 143 test-only), exit 1. The prior count was 195 (54 production, 141 test-only); the two additional test-only findings correspond to new unsafe conversions in the marshaled-interface regression test. This is not evidence of a production diagnostic reduction.
+- [x] Confirm bare `go vet` separately exits 0; it is not a substitute for the repository-wide `go vet ./...` check.
+- [ ] Run the focused marshaled-interface callback-buffer regressions on Windows / Go 1.26.5. Inspect the resulting log for all four named tests and the forced-GC callback behavior before expanding the suite.
+- [ ] After the focused regressions pass, run the broader marshaled-interface test group and continue the remaining test-only pointer-provenance audit. Re-run `go vet ./...` after concrete fixes; do not suppress diagnostics globally.
+- Validation boundary: test/vet outcomes above are from the user-uploaded remote `debug.log`. The assistant inspected remote source and logs but did not execute Go tests or vet locally. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 validation command (Go command only):
+
+```bash
+go test ./internal/runtime -run '^(TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot|TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease|TestNativeAutomationMarshaledInterfaceRetainsFailedUnexpectedOutputRelease|TestNativeAutomationMarshaledInterfacePreservesCustomIID)$' -count=1 -v -timeout=180s
+```
