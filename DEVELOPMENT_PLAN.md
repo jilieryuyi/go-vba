@@ -21577,3 +21577,20 @@ go test ./internal/runtime -run '^(TestOwnerTokenPrunesCleanupCompletedByEnviron
 go test . -run '^(TestPublicHostTransactionAdapterRetriesCloneRollbackAfterReleasePanic|TestAdapterCloseRetainsPendingCloneCleanupAfterReleasePanic)$' -count=1 -v -timeout=90s
   ```
 - Validation boundary: the pass/fail results above are from the user's Windows / Go 1.26.5 run in `debug.log`. This turn changes three test expectations and records the diagnosis; tests have not been executed by the assistant. CI/Actions were not inspected.
+
+
+## 2026-12-29 — Correct object-reference rollback regression fixtures
+
+- [x] Read the latest root `debug.log`. The six-test object-reference cleanup batch executed on Windows / Go 1.26.5 and all six tests failed; the failures occur during fixture setup or in a stale idempotence assertion, before they demonstrate production cleanup defects.
+- [x] Fix the detach fixture by enabling its one-shot Release failure on the first nested owner before cloning. This makes the first detached close fail and the subsequent retry succeed as intended.
+- [x] Fix the flat-array rollback fixtures by populating the test array's source storage directly. `SetArrayAt` performs an owned-reference clone itself, so using it to install the deliberately failing AddRef object triggered the injected error during setup rather than during `CloneOwnedObjectReferences`.
+- [x] Fix the nested UDT-array fixture to use an Empty element default (a Variant array) and directly install the UDT elements. A Nothing default declares an object-reference element type and correctly rejects UDT values.
+- [x] Fix the nested-composite retry fixture to use an Empty outer array default, allowing its UDT record element rather than declaring an object-only array.
+- [x] Fix the reverse-acquisition-order idempotence assertion by clearing the recorded attempt list before the final already-completed `Retry`; the previous assertion accidentally included the second successful retry's legitimate `[2,1]` calls.
+- [ ] Run the six corrected object-reference cleanup tests on Windows / Go 1.26.5. Do not mark these regressions validated until every selected test passes.
+- [ ] If the six-test batch passes, continue with the remaining object-reference cleanup and close-state tests; separately retain the known Windows WAL Writer Lease marker-removal timeout for investigation.
+- Next user-side Bash validation command:
+  ```bash
+go test ./internal/runtime -run '^(TestDetachOwnedObjectReferencesForTransfersNestedLeasesOutOfOwner|TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure|TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure|TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray|TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren|TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder)$' -count=1 -v -timeout=120s
+  ```
+- Validation boundary: failure details are user-run and read from root `debug.log`; the corrections are test-fixture changes only. No Go tests were run in this environment. CI/Actions were not inspected.
