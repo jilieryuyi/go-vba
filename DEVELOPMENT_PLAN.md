@@ -21430,3 +21430,18 @@ git pull --ff-only
 go test ./internal/runtime -run '^(TestObjectReferenceCloseStateRejectsReentrantRelease|TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts|TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError|TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic|TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease|TestSetArrayAtRejectsMutationWhileOwnedArrayIsClosing|TestSetFieldRejectsMutationWhileOwnedUDTIsClosing|TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds|TestSetObjectReferenceRejectsMutationWhileOwnedSlotIsClosing|TestCloseOwnedObjectReferencesRejectsReentrantCloseAndMutation|TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce|TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight)$' -count=1 -v -timeout=120s
   ```
 - Validation boundary: the four-test pass is user-reported from the current root `debug.log`; the close-state behavior and test coverage were source-inspected. No assistant-local Go tests were run. CI/Actions were not inspected.
+
+
+## 2026-12-29 — Reconcile the latest debug log before widening runtime validation
+
+- [x] Read the current root `debug.log` and inspect the latest `main` commit. The latest commit `9cd59a9cb099d5f5a0864843943c5a6c5c23c87e` changes only `debug.log`; its contents still show the preceding four mutation/owner-notification tests passing (package exit 0).
+- [x] Check the root for the expected alternate logs: `debug1.log` and `debug2.log` are absent (404). No newer result for the 12-test object-reference Close/cleanup batch is available in the repository.
+- [x] Reconfirm the repository workflow requirement in `DEVELOPMENT_WORKFLOW.md`: after every code/test commit, the next full Bash test command must be reported. The prior command remains the appropriate pending validation; do not infer its result from the older four-test log.
+- [ ] Run the 12-test Close/cleanup regression batch below on Windows / Go 1.26.5, capture all individual test results and the real outer exit status in root `debug.log`. If it passes, broaden to `go test ./internal/runtime -count=1 -timeout=600s`; if it fails, isolate the exact failing test before changing implementation.
+- Next user-side Bash validation command:
+  ```bash
+git pull --ff-only
+
+go test ./internal/runtime -run '^(TestObjectReferenceCloseStateRejectsReentrantRelease|TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts|TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError|TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic|TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease|TestSetArrayAtRejectsMutationWhileOwnedArrayIsClosing|TestSetFieldRejectsMutationWhileOwnedUDTIsClosing|TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds|TestSetObjectReferenceRejectsMutationWhileOwnedSlotIsClosing|TestCloseOwnedObjectReferencesRejectsReentrantCloseAndMutation|TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce|TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight)$' -count=1 -v -timeout=120s
+  ```
+- Validation boundary: the four-test pass and log contents are user-reported/repository-recorded; the latest commit and file inventory are repository-observed. The 12-test batch remains unverified. No Go tests were executed in the assistant environment. CI/Actions were not inspected.
