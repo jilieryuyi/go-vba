@@ -17,7 +17,7 @@ var oaEpoch = time.Date(1899, time.December, 30, 0, 0, 0, 0, time.UTC)
 // civil date represented with UTC as a storage convention. The fractional
 // part is interpreted as a time of day, including for negative serials.
 func DateFromOADate(serial float64) (Variant, error) {
-	if math.IsNaN(serial) || math.IsInf(serial, 0) || serial < oaMinSerial || serial >= oaMaxSerial+1 {
+	if math.IsNaN(serial) || math.IsInf(serial, 0) || serial <= oaMinSerial || serial >= oaMaxSerial+1 {
 		return Variant{}, conversionError(ErrNumberOverflow, "Overflow", ErrOverflow)
 	}
 
