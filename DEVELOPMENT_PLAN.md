@@ -21398,3 +21398,19 @@ git pull --ff-only
 
 go test ./internal/runtime -run '^(TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestSetArrayAtRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestSetObjectReferenceRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestPendingCleanupCompletionNotifiesEveryRegisteredOwner)$' -count=1 -v -timeout=60s
   ```
+
+
+## 2026-12-29 — Correct the UDT concurrent-mutation test assignment
+
+- [x] Read the latest root `debug.log`. The four-test runtime batch executed: the array mutation, object-slot mutation, and shared pending-cleanup owner-notification tests passed; the UDT field mutation test failed because its first write returned VBA Type mismatch before the replaced object's Release callback began.
+- [x] Trace the failure to the UDT test fixture, not to the mutation gate: after initializing the field with an object reference, the test attempted to assign an Integer. `SetField` correctly applies the current Object/Nothing field assignment constraint, so the invalid scalar assignment never reached reference release.
+- [x] Correct the regression fixture to replace the object reference with Nothing, and use Nothing for the overlapping assignment as well. The test now exercises valid object-field assignment while the prior lease is releasing; it verifies the committed field remains Nothing after the rejected overlapping write.
+- [ ] Run the four focused UDT/array/object-slot mutation and shared pending-cleanup tests on Windows / Go 1.26.5. Verify each intended test executes and passes.
+- [ ] If the focused group passes, run the adjacent object-reference close/reentrancy and cleanup regressions; then continue isolating remaining full-suite failures.
+- Next user-side Bash validation command:
+  ```bash
+git pull --ff-only
+
+go test ./internal/runtime -run '^(TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestSetArrayAtRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestSetObjectReferenceRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestPendingCleanupCompletionNotifiesEveryRegisteredOwner)$' -count=1 -v -timeout=60s
+  ```
+- Validation boundary: the failure is user-reported from the root `debug.log`; the UDT assignment semantics were verified by reading current `SetField` and `coerceDeclaredValue`. The corrected test has been committed, but its result remains pending Windows / Go 1.26.5 execution. No assistant-local Go tests were run. CI/Actions were not inspected.
