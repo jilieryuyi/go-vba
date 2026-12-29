@@ -6,26 +6,31 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   de9947894..5b46bea20  main       -> origin/main
-Updating de9947894..5b46bea20
+   f839bbdcc..398340ecf  main       -> origin/main
+Updating f839bbdcc..398340ecf
 Fast-forward
- DEVELOPMENT_PLAN.md | 20 ++++++++++++++++++++
- 1 file changed, 20 insertions(+)
+ DEVELOPMENT_PLAN.md | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./... -count=1 -timeout=900s =====
-ok  	github.com/jilieryuyi/go-vba	159.962s
-ok  	github.com/jilieryuyi/go-vba/internal/ast	0.268s
-ok  	github.com/jilieryuyi/go-vba/internal/interpreter	4.186s
-ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.308s
-ok  	github.com/jilieryuyi/go-vba/internal/parser	0.380s
-ok  	github.com/jilieryuyi/go-vba/internal/project	0.343s
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	6.516s
-ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.552s
-ok  	github.com/jilieryuyi/go-vba/internal/source	0.723s
-ok  	github.com/jilieryuyi/go-vba/internal/token	0.692s
-ok  	github.com/jilieryuyi/go-vba/internal/typelib	0.856s
+ok  	github.com/jilieryuyi/go-vba	220.307s
+ok  	github.com/jilieryuyi/go-vba/internal/ast	5.356s
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	8.070s
+ok  	github.com/jilieryuyi/go-vba/internal/lexer	4.451s
+ok  	github.com/jilieryuyi/go-vba/internal/parser	4.903s
+ok  	github.com/jilieryuyi/go-vba/internal/project	4.841s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	8.740s
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	5.519s
+ok  	github.com/jilieryuyi/go-vba/internal/source	4.840s
+ok  	github.com/jilieryuyi/go-vba/internal/token	4.718s
+ok  	github.com/jilieryuyi/go-vba/internal/typelib	4.996s
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test ./ -count=1 -timeout=900s =====
+ok  	github.com/jilieryuyi/go-vba	105.556s
 
 ===== exit 0 =====
 
@@ -227,11 +232,6 @@ internal\runtime\automation_typelib_native_windows_test.go:52:15: possible misus
 internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misuse of unsafe.Pointer
 
 ===== exit 1 =====
-
-===== C:\Program Files\Git\bin\bash.exe -c go test ./ -count=1 -timeout=900s =====
-ok  	github.com/jilieryuyi/go-vba	221.422s
-
-===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go vet =====
 
