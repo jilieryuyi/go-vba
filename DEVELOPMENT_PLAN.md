@@ -22529,3 +22529,27 @@ Focused root timeout investigation/reproduction:
 ```bash
 go test . -run '^TestStoredPayloadRecoveryAfterActualProcessCrash$' -count=1 -v -timeout=180s
 ```
+ 
+## 2026-12-30 — Latest log reproduces Class Race and a new WAL checkpoint validation timeout
+
+- [x] Refresh `main` at `6cb9efcc817244842fae69faf34d91fd45d90f0f`. Compared with parent `28391aa15e23794b09a2ca002dea376a7ee17bfc`, this upload commit changes only root `debug.log`; no production source, test, or plan file changed. Root contains exactly one `debug*.log`: `debug.log` (54,026 bytes, 771 lines; blob SHA `5d11bf6eb114a46296ee9b02f5234eae0216c126`).
+- [x] Log records `git checkout .` and `git pull` exit 0; pull fast-forwards from `a47dd2072` to `28391aa15`.
+- [x] `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics; no reduction from the prior run is evidenced.
+- [x] `go test -timeout=60s` exits 1 after 60.242s. The timed-out test is now `TestHostArgumentTransactionRegistryWALRepeatedConcurrentAppendAndCheckpointPreservesHistory` (not the previous `TestStoredPayloadRecoveryAfterActualProcessCrash`). The checkpoint goroutine is inside `Checkpoint` -> `refreshFromDiskIfChanged` -> `loadWALSnapshot` -> `decodeSingleWALSnapshotJSON` -> `validateUniqueWALSnapshotJSONKeys` -> `scanWALSnapshotJSONValue`, specifically reading a JSON token at `host_argument_transaction_registry_wal_checkpoint.go:305`; the snapshot byte slice shown in the stack is 0x1c54 (7,252) bytes. A concurrent Append goroutine is blocked acquiring the WAL mutex at `host_argument_transaction_registry_wal.go:220`. The Checkpoint implementation holds the shared path lock and instance mutex while refreshing/validating the snapshot. This is a new checkpoint/snapshot-validation stall; do not carry forward the previous temp-directory cleanup diagnosis. Exact reason the JSON scanner spends the full timeout is not yet established; inspect the snapshot bytes and Windows publication/read path, and reproduce the single test before changing synchronization or parser behavior.
+- [x] Focused `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s` exits 1: 98 PASS, 2 FAIL, 7 `WARNING: DATA RACE` reports. Read/write stacks remain in `(*EvaluationContext).newClassInstanceDefinition` at `class_runtime.go:1931/1932`; deferred restore at `:1935` remains implicated in the same shared-state swap/restore issue. Caller is `project_execution.go:532`, workers originate at `class_runtime_test.go:303-307`.
+- [ ] Keep Class-construction Race as a P1 blocker. Isolate per-construction execution state while preserving Context-owned resource registration/cleanup, nested construction, rollback/cleanup retry, and host callback reentrancy; do not hold a coarse lock across callbacks. Require 100/100 focused Race passes with zero reports, then the interpreter Race suite.
+- [ ] Investigate the newly observed WAL checkpoint timeout independently. Reproduce `TestHostArgumentTransactionRegistryWALRepeatedConcurrentAppendAndCheckpointPreservesHistory`; capture/inspect the exact snapshot bytes and the Windows snapshot publish/read sequence; determine why validation of a 7,252-byte snapshot stalls while holding the shared path lock, and add a focused regression. Do not simply raise the timeout or weaken duplicate-key validation.
+- [ ] Continue triaging the 197 unsafe-pointer vet diagnostics by provenance, lifetime, and API boundary; do not suppress diagnostics or mechanically rewrite conversions.
+- Validation boundary: results are from the user's uploaded Windows / Go 1.26.5 root `debug.log`. Remote GitHub metadata and source snippets were inspected; no local Go tests/vet were run and no production/test source was modified. CI/Actions were not inspected.
+
+Next focused reproduction for the current root-package timeout:
+
+```bash
+go test . -run '^TestHostArgumentTransactionRegistryWALRepeatedConcurrentAppendAndCheckpointPreservesHistory$' -count=1 -v -timeout=180s
+```
+
+Focused Class Race gate remains:
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+```
