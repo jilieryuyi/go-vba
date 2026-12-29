@@ -6,11 +6,12 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   3786fe80c..43dba21de  main       -> origin/main
-Updating 3786fe80c..43dba21de
+   872127948..cdfa8e73e  main       -> origin/main
+Updating 872127948..cdfa8e73e
 Fast-forward
- DEVELOPMENT_PLAN.md | 15 +++++++++++++++
- 1 file changed, 15 insertions(+)
+ DEVELOPMENT_PLAN.md      | 15 +++++++++++++++
+ internal/runtime/date.go |  2 +-
+ 2 files changed, 16 insertions(+), 1 deletion(-)
 
 ===== exit 0 =====
 
@@ -43,8 +44,6 @@ Fast-forward
     comparison_test.go:378: CompareValues(Long, Error) error = <nil>, want ErrTypeMismatch
     comparison_test.go:378: CompareValues(Error, Null) error = <nil>, want ErrTypeMismatch
     comparison_test.go:378: CompareValues(Null, Error) error = <nil>, want ErrTypeMismatch
---- FAIL: TestDateFromOADateCivilRangeBoundaries (0.00s)
-    date_test.go:164: DateFromOADate(-657435) unexpectedly accepted an out-of-range value
 --- FAIL: TestCloseOwnedObjectReferencesSerializesConcurrentLeafRelease (0.00s)
     udt_object_cleanup_test.go:67: concurrent close 0: VBA object reference release is already in progress
 --- FAIL: TestSetArrayAtRejectsForeignUDTThroughNestedArrayFields (0.00s)
@@ -52,7 +51,7 @@ Fast-forward
 --- FAIL: TestSetFieldReportsCommittedReplacementWhenOldReleaseFails (0.00s)
     variant_test.go:2316: old field object release failed
 FAIL
-FAIL	github.com/jilieryuyi/go-vba/internal/runtime	2.603s
+FAIL	github.com/jilieryuyi/go-vba/internal/runtime	4.016s
 FAIL
 
 ===== exit 1 =====
