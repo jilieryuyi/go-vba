@@ -5,11 +5,215 @@ Updated 0 paths from the index
 ===== exit 0 =====
 
 ===== git pull =====
-Already up to date.
+From https://github.com/jilieryuyi/go-vba
+   3f607d588..9cfd7dc6f  main       -> origin/main
+Updating 3f607d588..9cfd7dc6f
+Fast-forward
+ DEVELOPMENT_PLAN.md | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./ -count=1 -timeout=900s =====
-ok  	github.com/jilieryuyi/go-vba	328.512s
+ok  	github.com/jilieryuyi/go-vba	186.206s
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go vet ./... =====
+internal\runtime\automation_bstr_windows.go:90:36: possible misuse of unsafe.Pointer
+internal\runtime\automation_byref_windows.go:148:101: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows.go:98:24: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows.go:110:24: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_reference_windows.go:65:24: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:411:9: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:470:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:472:27: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:495:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:668:13: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:684:31: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:701:35: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:705:49: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:706:31: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:1429:34: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:1435:36: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:1462:34: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:1507:88: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:1508:94: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:1509:103: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:1623:34: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:1631:38: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:1636:75: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:1648:11: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows.go:1674:33: possible misuse of unsafe.Pointer
+internal\runtime\automation_interface_reference_windows.go:25:24: possible misuse of unsafe.Pointer
+internal\runtime\automation_interface_reference_windows.go:29:24: possible misuse of unsafe.Pointer
+internal\runtime\automation_interface_reference_windows.go:57:24: possible misuse of unsafe.Pointer
+internal\runtime\automation_interface_reference_windows.go:61:25: possible misuse of unsafe.Pointer
+internal\runtime\automation_interface_reference_windows.go:91:24: possible misuse of unsafe.Pointer
+internal\runtime\automation_interface_reference_windows.go:95:23: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows.go:89:24: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows.go:93:24: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows.go:230:25: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows.go:247:25: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows.go:102:24: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows.go:114:24: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows.go:252:34: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows.go:440:45: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows.go:555:59: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows.go:667:48: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows.go:686:48: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows.go:932:56: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows.go:949:43: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows.go:1185:45: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows.go:1225:47: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows.go:1266:25: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows.go:1494:45: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows.go:1655:45: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows.go:1695:46: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows.go:2007:48: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows.go:2154:24: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows.go:2166:24: possible misuse of unsafe.Pointer
+internal\runtime\automation_unknown_reference_windows.go:41:24: possible misuse of unsafe.Pointer
+internal\runtime\automation_byref_windows_test.go:1116:29: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:54:42: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:56:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:63:42: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:65:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:72:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:146:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:179:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:214:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:220:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:351:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:415:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:514:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:639:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:951:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:1071:16: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:1144:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:1219:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:1299:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:1497:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:1576:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:1653:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:1796:26: possible misuse of unsafe.Pointer
+internal\runtime\automation_connection_point_windows_test.go:1853:26: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:63:50: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:67:31: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:69:33: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:76:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:81:31: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:83:33: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:87:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:122:29: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:127:31: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:162:38: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:169:42: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:182:43: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:203:40: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:210:40: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:215:40: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:220:40: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:225:40: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:230:40: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:236:95: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:250:40: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:256:36: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:285:44: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:365:94: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:1185:44: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:1477:49: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:2005:32: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:2033:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:2067:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:2102:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_fixture_windows_test.go:2178:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_direction_order_test.go:37:36: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:123:36: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:151:34: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:185:60: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:215:74: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:229:53: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:260:34: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:291:69: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:316:34: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:356:63: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:431:87: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:527:30: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:600:36: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:637:36: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:667:36: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:698:60: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:758:38: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:1039:55: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:1094:55: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:1150:53: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:1190:53: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:1277:36: possible misuse of unsafe.Pointer
+internal\runtime\automation_dispatch_windows_test.go:1404:29: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows_test.go:1405:54: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows_test.go:1958:38: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows_test.go:2461:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sink_windows_test.go:2705:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sources_windows_test.go:448:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sources_windows_test.go:455:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sources_windows_test.go:466:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sources_windows_test.go:593:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sources_windows_test.go:600:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sources_windows_test.go:612:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:97:20: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:98:20: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:99:20: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:223:21: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:224:26: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:225:23: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:558:41: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:561:26: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:562:31: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:563:28: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:565:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:618:52: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:622:43: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:626:40: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1123:20: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1124:25: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1125:22: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1194:43: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1198:23: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1203:42: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1211:41: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1213:26: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1214:31: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1215:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1273:43: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1277:34: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1281:41: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1285:32: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1288:41: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1290:31: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1291:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1341:21: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1342:26: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1343:23: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1349:36: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1399:21: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1400:26: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1405:36: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:76:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:85:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:132:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:193:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:264:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:341:38: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:390:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:481:42: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:484:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:488:42: possible misuse of unsafe.Pointer
+internal\runtime\automation_marshaled_interface_windows_test.go:491:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_native_reference_release_retry_windows_test.go:334:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_native_reference_release_retry_windows_test.go:675:17: possible misuse of unsafe.Pointer
+internal\runtime\automation_native_reference_release_retry_windows_test.go:724:39: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows_test.go:52:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misuse of unsafe.Pointer
 
 ===== exit 1 =====
