@@ -22269,3 +22269,19 @@ Next user-side Windows / Go 1.26.5 validation command (Go command only):
 ```bash
 go test ./internal/runtime -run '^TestNativeAutomationMarshaledInterface' -count=1 -v -timeout=240s
 ```
+
+
+## 2026-12-29 — Broad marshaled-interface suite not yet executed
+
+- [x] Read the new root `debug.log` (blob SHA `502e41b2b331065a3f6a380e03ddc788e05184a5`). The user fast-forwarded `main` from `9b39eecee` to plan commit `80c19b22f`. Root-level `debug1.log`, `debug2.log`, and `debug3.log` are absent.
+- [x] Confirm the four previously focused marshaled-interface tests were run again and all passed (runtime package 0.713s, runner exit 0).
+- [ ] The requested broader command `go test ./internal/runtime -run '^TestNativeAutomationMarshaledInterface' -count=1 -v -timeout=240s` does not appear in this log. The complete test group therefore remains unverified; the repeated four-test result must not be substituted for it.
+- [x] The complete `go vet ./...` output remains failing with 197 `possible misuse of unsafe.Pointer` diagnostics; runner exit 1. Bare `go vet` exits 0 and is not equivalent. No vet improvement is established.
+- [ ] Run the broader marshaled-interface group before making further changes in this area. Once green, resume the remaining unsafe-pointer provenance audit with small, evidence-based changes and targeted regressions; do not silence vet diagnostics globally.
+- Validation boundary: all outcomes above come from the uploaded root log. No Go tests or vet were executed by the assistant. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 validation command (Go command only):
+
+```bash
+go test ./internal/runtime -run '^TestNativeAutomationMarshaledInterface' -count=1 -v -timeout=240s
+```
