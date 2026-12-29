@@ -21940,3 +21940,23 @@ Next user-side Windows / Go 1.26.5 validation command (Go command only):
 ```bash
 go test ./... -count=1 -timeout=900s
 ```
+
+
+## 2026-12-29 — Full uncached package suite passes; audit event-sink native pointer boundaries
+
+- [x] Refresh remote `main` and enumerate every root-level filename matching `/^debug.*\\.log$/i`. Exactly one matching file exists: `debug.log`, blob SHA `d31603c4a9f994c028a780cd86703df689def139`, 20,445 bytes. The log-only commit is `de9947894081403aae5cc8f45746e2fa87bff7e7`.
+- [x] Read the complete log. `go test ./... -count=1 -timeout=900s` completed successfully: root package and all listed internal packages (`ast`, `interpreter`, `lexer`, `parser`, `project`, `runtime`, `semantic`, `source`, `token`, `typelib`) reported `ok`; the runner recorded `exit 0`. Root-only uncached test also passed (`ok github.com/jilieryuyi/go-vba 234.334s`, runner `exit 0`).
+- [x] `go vet ./...` remains `exit 1` with 195 `possible misuse of unsafe.Pointer` diagnostics: 54 production and 141 test findings. The production set includes 20 event-sink sites and 18 type-library sites. This log does not show a reduction in the vet finding count.
+- [x] Audit all 20 production diagnostic sites in `internal/runtime/automation_event_sink_windows.go`, including VirtualAlloc/VirtualFree, COM callback output and input pointers, GetIDsOfNames arrays, EXCEPINFO/BSTR transfer, DISPPARAMS, VARIANTARG and ByRef snapshots.
+- [x] Provenance/lifetime findings: object and vtable storage originate from `VirtualAlloc`, are retained in the registered sink state, and are released through `VirtualFree`; the object is freed only after its vtable. Per-state free serialization and registry revalidation prevent duplicate final frees. COM callback arguments/output pointers are native caller-owned ABI buffers; callback state is pinned through registry reference acquisition/release. BSTR inputs are copied into Go-owned UTF-16 slices before callback return; BSTR outputs are allocated by SysAllocStringLen and transferred to COM, with partial allocation failures retained/retried through cleanup scopes. ByRef interface/SAFEARRAY resources are retained in callback scopes and failed releases are queued for retry on the owning apartment.
+- [x] Bounds and lifetime checks observed: GetIDsOfNames rejects NULL arrays and caps count at 65,536; Invoke caps ArgCount at 1<<20, rejects missing Args/NamedArgs and NamedArgCount greater than ArgCount, and derives each VARIANTARG index within ArgCount. BSTR lengths are checked against Go int capacity before slice allocation. UTF-16 source slices are kept alive across SysAllocStringLen. Caller-owned COM buffers have no Go allocation extent metadata, so their actual memory extent remains part of the COM ABI caller contract; no raw-pointer scheme can independently prove that extent.
+- [x] Audit conclusion: reviewed event-sink conversions are native ABI boundaries with explicit ownership and cleanup protocols; no specific Go-heap pointer escape, missing native owner, or arithmetic overflow defect was established in the reviewed sites. Do not suppress vet globally or remove the count/null/ownership checks. The bounded UTF-16 name scan still relies on COM's requirement that each supplied name pointer designate readable caller memory; invalid arbitrary native addresses cannot be made safe merely by converting their representation.
+- [ ] Continue with the remaining production wrappers (BSTR, ByRef, connection-point, dispatch/interface references, Invoke, marshaled interface, IUnknown) and then separately review the 141 test-only diagnostics, beginning with shared COM fixtures.
+- [ ] After any concrete FFI correction, rerun the full uncached Windows suite and `go vet ./...`; currently the all-package test baseline is green, while vet remains red for the recorded 195 sites.
+- Validation boundary: log and source were read from remote `main`; the assistant did not execute Go tests or vet locally. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 validation command (Go command only):
+
+```bash
+go vet ./...
+```
