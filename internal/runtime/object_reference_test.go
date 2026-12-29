@@ -86,7 +86,7 @@ func TestSetFieldRejectsMutationWhileOwnedUDTIsClosing(t *testing.T) {
 	go func() { closeDone <- CloseOwnedObjectReferences(record) }()
 	waitForCloseEntry(t, state.entered)
 
-	err := record.SetField("Value", Integer(42))
+	err := record.SetField("Value", Nothing())
 	if !errors.Is(err, ErrObjectReferenceReleaseInProgress) {
 		t.Fatalf("SetField during Close error = %v, want ErrObjectReferenceReleaseInProgress", err)
 	}
