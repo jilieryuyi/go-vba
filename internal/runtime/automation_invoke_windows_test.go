@@ -7,6 +7,7 @@ import (
 	"errors"
 	"math"
 	"reflect"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -358,6 +359,7 @@ func TestCloseAutomationValueReferencesReleasesNestedDispatchAndUnknown(t *testi
 	unknownPointer := uintptr(unsafe.Pointer(&unknownObject[0]))
 	dispatch := &NativeAutomationDispatchReference{pointer: dispatchPointer}
 	unknown := &NativeAutomationUnknownReference{pointer: unknownPointer}
+	defer func() { runtime.KeepAlive(vtable); runtime.KeepAlive(dispatchObject); runtime.KeepAlive(unknownObject) }()
 
 	var released []uintptr
 	nativeCOMReleaseCall = func(function, pointer uintptr) {
@@ -398,6 +400,7 @@ func TestCleanupDecodedAutomationValueRetainsFailedReleaseInScope(t *testing.T) 
 	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
 	pointer := uintptr(unsafe.Pointer(&object[0]))
 	reference := &NativeAutomationDispatchReference{pointer: pointer}
+	defer func() { runtime.KeepAlive(vtable); runtime.KeepAlive(object) }()
 	value := AutomationValue{VARTYPE: AutomationVTDispatch, Value: reference}
 	var scope AutomationResourceScope
 
@@ -489,6 +492,7 @@ func TestCleanupDecodedNestedGraphRetriesOnlyFailedCOMRelease(t *testing.T) {
 	unknownPointer := uintptr(unsafe.Pointer(&unknownObject[0]))
 	dispatch := &NativeAutomationDispatchReference{pointer: dispatchPointer}
 	unknown := &NativeAutomationUnknownReference{pointer: unknownPointer}
+	defer func() { runtime.KeepAlive(dispatchVTable); runtime.KeepAlive(unknownVTable); runtime.KeepAlive(dispatchObject); runtime.KeepAlive(unknownObject) }()
 
 	originalRelease := nativeCOMReleaseCall
 	defer func() { nativeCOMReleaseCall = originalRelease }()
