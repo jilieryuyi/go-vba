@@ -6,13 +6,11 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   8c64d0086..e332aa5e0  main       -> origin/main
-Updating 8c64d0086..e332aa5e0
+   4da13f3c7..bdcf84bcd  main       -> origin/main
+Updating 4da13f3c7..bdcf84bcd
 Fast-forward
- DEVELOPMENT_PLAN.md                       | 17 +++++++++++++++++
- internal/runtime/object_reference_test.go |  1 +
- internal/runtime/variant_test.go          | 31 ++++++++++++++-----------------
- 3 files changed, 32 insertions(+), 17 deletions(-)
+ DEVELOPMENT_PLAN.md | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
 
 ===== exit 0 =====
 
@@ -30,6 +28,6 @@ Fast-forward
 === RUN   TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder
 --- PASS: TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder (0.00s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.714s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.333s
 
 ===== exit 0 =====
