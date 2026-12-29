@@ -5,13 +5,7 @@ Updated 0 paths from the index
 ===== exit 0 =====
 
 ===== git pull =====
-From https://github.com/jilieryuyi/go-vba
-   d18280bbe..fff91fc93  main       -> origin/main
-Updating d18280bbe..fff91fc93
-Fast-forward
- DEVELOPMENT_PLAN.md         |  9 +++++++++
- internal/runtime/variant.go | 38 ++++++++++++--------------------------
- 2 files changed, 21 insertions(+), 26 deletions(-)
+Already up to date.
 
 ===== exit 0 =====
 
@@ -33,14 +27,14 @@ Already up to date.
 --- PASS: TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease (0.00s)
 === RUN   TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing
     object_reference_test.go:455: timed out waiting for replaced reference Release
---- FAIL: TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing (5.00s)
+--- FAIL: TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing (5.01s)
 === RUN   TestPendingCleanupCompletionNotifiesEveryRegisteredOwner
     object_reference_test.go:2151: first shared cleanup retry succeeded; want injected release failure
 --- FAIL: TestPendingCleanupCompletionNotifiesEveryRegisteredOwner (0.00s)
 === RUN   TestCloseOwnedObjectReferencesRejectsReentrantCloseAndMutation
 --- PASS: TestCloseOwnedObjectReferencesRejectsReentrantCloseAndMutation (0.00s)
 FAIL
-FAIL	github.com/jilieryuyi/go-vba/internal/runtime	7.506s
+FAIL	github.com/jilieryuyi/go-vba/internal/runtime	5.800s
 FAIL
 
 ===== exit 1 =====
