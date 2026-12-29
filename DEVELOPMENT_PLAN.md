@@ -22660,3 +22660,31 @@ Focused Class Race gate:
 ```bash
 go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
 ```
+
+
+## 2026-12-30 — Mixed WAL append/compact concurrency stalls on shared path mutex; focused truncation recovery passes
+
+- [x] Refresh remote `main` at `30aebdd9302580cbdd45dd6cb7482a33e7c41ab2` (parent `f023b28479c7cf939150a369f0f68c489fb35efc`). The upload commit changes only root `debug.log`; no source, test, or plan file changed. Root contains exactly one `debug*.log`: `debug.log`, 53,673 bytes / 775 lines, blob SHA `31b7e330b5653f51fc8fd85fae1891cffde97359`.
+- [x] Log records `git checkout .` and `git pull` exit 0; pull fast-forwards from `8292984bc` to `f023b2847`, bringing only the preceding 28-line plan update.
+- [x] `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics. A separate bare `go vet` command exits 0; this does not negate the package-tree vet failure.
+- [x] Full root `go test -timeout=60s` exits 1 after 60.227s in `TestHostArgumentTransactionRegistryWALConcurrentAppendAndCompactCheckpointConverge`. The test starts two append goroutines on two WAL handles for one path plus a compact-checkpoint goroutine on the first handle, then waits on a WaitGroup. At timeout, both Append goroutines are blocked acquiring the same mutex at `host_argument_transaction_registry_wal.go:220` (mutex address `0x1fb82f487c0`); the checkpoint goroutine is still in the deferred mutex-unlock path at `host_argument_transaction_registry_wal_compact_checkpoint.go:99`; the test goroutine is blocked in `WaitGroup.Wait` at `host_argument_test.go:28081`. This is a new signature, distinct from the prior Windows `CreateFile`, `GetFileAttributesEx`, and child-process `WaitForSingleObject` stalls. The stack indicates contention/unfinished release around the shared path lock, but a single timeout snapshot does not prove a permanent deadlock or identify the exact lock-order/runtime cause.
+- [x] Focused `go test . -run '^TestHostArgumentTransactionRegistryWALCompactCheckpointRecoversPartialInitialTruncation$' -count=1 -v -timeout=180s` passes (0.12s; package 0.320s). This clears that focused reproduction for this run only; it does not address the newly timed-out mixed append/compact test.
+- [x] Focused Class Race gate still exits 1: 99 PASS records, 2 FAIL records, and 7 `WARNING: DATA RACE` reports across the captured 101 RUN records. Reports continue to show concurrent reads/writes and deferred restoration of shared `EvaluationContext.Variables/Options` in `newClassInstanceDefinition` (`class_runtime.go:1931-1935`), reached via `newReferencedClassInstanceInTarget`. No fix is evidenced.
+- [ ] P1 WAL mixed-concurrency timeout: reproduce `TestHostArgumentTransactionRegistryWALConcurrentAppendAndCompactCheckpointConverge` alone. Inspect the shared per-path `w.lock` acquisition/release and per-instance `w.mu` ordering across both WAL handles; trace which exact mutex is held at each defer boundary. Preserve append ordering, snapshot durability, compacted history semantics, cross-instance convergence, and path identity/lease invariants. Do not weaken concurrency assertions or merely extend timeout.
+- [ ] The earlier focused partial-initial-truncation recovery test passes; retain it as a separate regression. The prior full-suite Windows `CreateFile` stall at that test was not reproduced in this run, but do not erase the historical observation.
+- [ ] P1 Class-construction Race remains open. Isolate per-construction execution state instead of swapping shared `EvaluationContext.Variables/Options`; preserve Context resource ownership/cleanup, nested construction, rollback/retry, and Host callback reentrancy. Do not hold a coarse lock across callbacks. Require 100/100 focused Race passes with zero warnings, then run the interpreter package Race suite.
+- [ ] Continue triaging all 197 unsafe-pointer diagnostics from `go vet ./...` by provenance, lifetime, and API boundary; no suppressions or mechanical rewrites.
+- [ ] Retain prior distinct timeout signatures: WAL checkpoint JSON scanner; staging Save release through Windows `os.SameFile/CloseHandle`; lease cleanup through `os.Stat/GetFileAttributesEx`; crash-helper parent wait through `WaitForSingleObject`; and compact-recovery directory open through `CreateFile`. Current mixed append/compact mutex snapshot is a separate signature.
+- Validation boundary: evidence is from the uploaded Windows / Go 1.26.5 `debug.log` and remote GitHub source inspection. No local Go tests/vet were executed and no production/test source was modified in this environment. CI/Actions were not inspected.
+
+Next focused WAL concurrency reproduction:
+
+```bash
+go test . -run '^TestHostArgumentTransactionRegistryWALConcurrentAppendAndCompactCheckpointConverge$' -count=1 -v -timeout=180s
+```
+
+Focused Class Race gate:
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+```
