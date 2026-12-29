@@ -409,7 +409,18 @@ func TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullC
 	sourceObject, sourcePointer := newFakeNativeCOMObject(3)
 	containerObject, containerPointer := newFakeNativeCOMObject(5)
 	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	// These fake COM addresses cross the callback seam as uintptr values.
+	// Keep both the inline interface cells and separately allocated vtables
+	// pinned while the callbacks force GC and cleanup retries use the objects.
+	var fixturePinner goruntime.Pinner
+	fixturePinner.Pin(&sourceObject.object[0])
+	fixturePinner.Pin(&sourceObject.vtable[0])
+	fixturePinner.Pin(&containerObject.object[0])
+	fixturePinner.Pin(&containerObject.vtable[0])
+	fixturePinner.Pin(&pointObject.object[0])
+	fixturePinner.Pin(&pointObject.vtable[0])
 	defer func() {
+		fixturePinner.Unpin()
 		goruntime.KeepAlive(sourceObject)
 		goruntime.KeepAlive(containerObject)
 		goruntime.KeepAlive(pointObject)
