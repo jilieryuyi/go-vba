@@ -185,7 +185,7 @@ func (owner *ObjectReferenceOwnerToken) registerPendingCleanup(pending *PendingO
 		}
 	}
 	pending.mu.Lock()
-	count := len(pending.values) + pending.inFlight
+	count := countPendingObjectReferenceLeaves(pending.values) + countPendingObjectReferenceLeaves(pending.inFlightValues)
 	complete := !pending.retrying && count == 0
 	if !complete {
 		registered := false
