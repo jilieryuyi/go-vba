@@ -98,6 +98,12 @@ func queryNativeAutomationInterface(pointer uintptr, iid nativeCOMGUID) (uintptr
 	}
 	var result uintptr
 	var hr uintptr
+	// QueryInterface may synchronously re-enter Go through a COM callback.
+	// Keep both Go-backed ABI buffers pinned until the native call returns.
+	var pinner runtime.Pinner
+	pinner.Pin(&iid)
+	pinner.Pin(&result)
+	defer pinner.Unpin()
 	callErr := runNativeAutomationCallback("IUnknown::QueryInterface", func() error {
 		hr = nativeCOMQueryInterfaceCall(query, pointer, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&result)))
 		return nil
