@@ -22632,3 +22632,31 @@ Focused Class Race gate:
 ```bash
 go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
 ```
+
+
+## 2026-12-30 — WAL compact-recovery test stalls opening its initial lease directory; Class Race persists
+
+- [x] Refresh remote `main` at `8292984bce8a351d03c1edbba59a378944fc8c48` (parent `f4b29e3c26cad3dba59feac871941c52a0aeb8ef`). The upload commit changes only root `debug.log` (199 additions, 199 deletions); no source, test, or plan file changed. Root contains exactly one matching log, `debug.log`, 51,320 bytes / 735 lines, blob SHA `2c930d25c04258f4474fbc3e4c2bce55ece477aa`.
+- [x] Log records `git checkout .` and `git pull` exit 0; pull fast-forwards from `204356965` to `f4b29e3c2` and brings only the preceding 27-line plan update.
+- [x] `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, unchanged.
+- [x] Full root `go test -timeout=60s` exits 1 after 60.288s. The active test is now `TestHostArgumentTransactionRegistryWALCompactCheckpointRecoversPartialInitialTruncation`, blocked on its initial `OpenHostArgumentTransactionRegistryWAL(path)` at `host_argument_test.go:27414`. Stack: `acquireHostArgumentTransactionWALWriterLeaseWithVerifier` -> `openHostArgumentTransactionStoreDirectoryPlatform` -> Windows `syscall.CreateFile` at `host_argument_transaction_store_directory_windows.go:199`. This is a different signature from the prior crash-helper `WaitForSingleObject` stall and the earlier lease-release `os.Stat/GetFileAttributesEx` stall. The current stack is inside a kernel directory-handle open; it does not show a Go mutex wait or prove an application-level deadlock. The precise filesystem/filter/handle cause remains unknown.
+- [x] Focused `go test . -run '^TestWALWriterLeaseCrashRequiresVerifiedStaleCleanup$' -count=1 -v -timeout=180s` passes (0.27s; package 0.467s). The previous helper wait stall did not reproduce in isolation this round; this does not resolve the separate compact-recovery full-suite timeout.
+- [x] Focused Class Race command exits 1. The log contains 7 `WARNING: DATA RACE` reports and 2 explicit FAIL records (99 PASS records; 101 RUN records in the captured output). Reports continue to identify reads/writes and deferred restores in `(*EvaluationContext).newClassInstanceDefinition` at `class_runtime.go:1931-1935`, reached through `newReferencedClassInstanceInTarget`. Do not infer a passing 100-iteration race gate; it remains failing.
+- [ ] P1 WAL directory-open stall: run the compact-recovery test alone, then compare with the full root suite. Trace the path and handle state immediately before `CreateFile`; determine whether this is test-order contamination, an external filesystem/filter stall, or a lease/directory lifecycle issue. Preserve directory identity and reparse-point checks, pinned-handle semantics, marker ownership, and cleanup retry. Do not bypass directory verification or merely raise timeouts.
+- [ ] Keep crash-helper lifecycle as a separate intermittent concern: its focused test passes, while a previous full-suite run waited in parent `cmd.Run`. Retain exact child exit 73 and stale-marker verification semantics.
+- [ ] P1 Class-construction Race remains open. Isolate per-construction execution state rather than swapping shared `EvaluationContext.Variables/Options`; preserve resource registration/cleanup ownership, nested construction, rollback/retry, and Host callback reentrancy. Do not hold a coarse lock across callbacks. Require 100/100 focused Race passes with zero warnings, then run the interpreter package Race suite.
+- [ ] Continue triaging all 197 unsafe-pointer vet findings by provenance, lifetime, and API boundary; no suppressions or mechanical conversion rewrites.
+- [ ] Retain distinct historical timeout signatures: WAL checkpoint JSON snapshot scanner; staging Save final release through Windows `os.SameFile/CloseHandle`; lease marker cleanup through `os.Stat/GetFileAttributesEx`; and crash-helper parent wait through `WaitForSingleObject`. The current `CreateFile` directory-open stall is a new signature.
+- Validation boundary: evidence is from the uploaded Windows / Go 1.26.5 `debug.log` and remote GitHub source inspection. No local Go tests/vet were executed and no production/test source was modified in this environment. CI/Actions were not inspected.
+
+Next focused WAL reproduction:
+
+```bash
+go test . -run '^TestHostArgumentTransactionRegistryWALCompactCheckpointRecoversPartialInitialTruncation$' -count=1 -v -timeout=180s
+```
+
+Focused Class Race gate:
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+```
