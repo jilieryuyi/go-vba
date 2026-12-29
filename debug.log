@@ -5,25 +5,45 @@ Updated 0 paths from the index
 ===== exit 0 =====
 
 ===== git pull =====
-Already up to date.
+From https://github.com/jilieryuyi/go-vba
+   1278fb253..d60b1bd12  main       -> origin/main
+Updating 1278fb253..d60b1bd12
+Fast-forward
+ internal/runtime/automation_value_test.go   | 13 +++++------
+ internal/runtime/udt_object_cleanup_test.go | 34 +++++++++++++++++------------
+ internal/runtime/variant_test.go            | 13 +++++++----
+ 3 files changed, 35 insertions(+), 25 deletions(-)
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -count=1 -timeout=300s =====
---- FAIL: TestAutomationValueValidatePropagatesOwnedByRefSnapshotReleaseFailure (0.00s)
-    automation_value_test.go:1302: close source cell: snapshot Release failed
 --- FAIL: TestAutomationValueToVariantRetainsNestedByRefRollbackFailure (0.00s)
-    automation_value_test.go:1869: conversion snapshots=1, last snapshot=&{0 <nil> 1 false}; want validation snapshot plus one failed conversion snapshot
---- FAIL: TestAutomationValueConversionBoundsChangingByRefSnapshots (0.00s)
-    automation_value_test.go:2686: conversion error = <nil>, want depth error for changing ByRef snapshots
---- FAIL: TestCloseOwnedObjectReferencesSerializesConcurrentLeafRelease (0.00s)
-    udt_object_cleanup_test.go:67: concurrent close 0: VBA object reference release is already in progress
+    automation_value_test.go:1882: nested snapshot Release attempts after retry = 1, want 2
 --- FAIL: TestSetArrayAtRejectsForeignUDTThroughNestedArrayFields (0.00s)
     variant_test.go:1305: array element 0: VBA error 13: Type mismatch: type mismatch
---- FAIL: TestSetFieldReportsCommittedReplacementWhenOldReleaseFails (0.00s)
-    variant_test.go:2316: old field object release failed
 FAIL
-FAIL	github.com/jilieryuyi/go-vba/internal/runtime	5.200s
+FAIL	github.com/jilieryuyi/go-vba/internal/runtime	9.608s
+FAIL
+
+===== exit 1 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestAutomationValueValidatePropagatesOwnedByRefSnapshotReleaseFailure|TestAutomationValueToVariantRetainsNestedByRefRollbackFailure|TestAutomationValueConversionBoundsChangingByRefSnapshots|TestCloseOwnedObjectReferencesRejectsConcurrentLeafRelease|TestSetArrayAtRejectsForeignUDTThroughNestedArrayFields|TestSetFieldReportsCommittedReplacementWhenOldReleaseFails)$' -count=1 -v -timeout=180s =====
+=== RUN   TestAutomationValueValidatePropagatesOwnedByRefSnapshotReleaseFailure
+--- PASS: TestAutomationValueValidatePropagatesOwnedByRefSnapshotReleaseFailure (0.00s)
+=== RUN   TestAutomationValueToVariantRetainsNestedByRefRollbackFailure
+    automation_value_test.go:1882: nested snapshot Release attempts after retry = 1, want 2
+--- FAIL: TestAutomationValueToVariantRetainsNestedByRefRollbackFailure (0.00s)
+=== RUN   TestAutomationValueConversionBoundsChangingByRefSnapshots
+--- PASS: TestAutomationValueConversionBoundsChangingByRefSnapshots (0.00s)
+=== RUN   TestCloseOwnedObjectReferencesRejectsConcurrentLeafRelease
+--- PASS: TestCloseOwnedObjectReferencesRejectsConcurrentLeafRelease (0.00s)
+=== RUN   TestSetArrayAtRejectsForeignUDTThroughNestedArrayFields
+    variant_test.go:1305: array element 0: VBA error 13: Type mismatch: type mismatch
+--- FAIL: TestSetArrayAtRejectsForeignUDTThroughNestedArrayFields (0.00s)
+=== RUN   TestSetFieldReportsCommittedReplacementWhenOldReleaseFails
+--- PASS: TestSetFieldReportsCommittedReplacementWhenOldReleaseFails (0.00s)
+FAIL
+FAIL	github.com/jilieryuyi/go-vba/internal/runtime	0.314s
 FAIL
 
 ===== exit 1 =====
