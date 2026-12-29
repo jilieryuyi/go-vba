@@ -31,7 +31,7 @@ func (o *concurrentCloseObject) Close() error {
 	return nil
 }
 
-func TestCloseOwnedObjectReferencesSerializesConcurrentLeafRelease(t *testing.T) {
+func TestCloseOwnedObjectReferencesRejectsConcurrentLeafRelease(t *testing.T) {
 	state := &concurrentCloseObjectState{
 		entered: make(chan struct{}),
 		release: make(chan struct{}),
@@ -41,11 +41,10 @@ func TestCloseOwnedObjectReferencesSerializesConcurrentLeafRelease(t *testing.T)
 		t.Fatalf("clone owned object reference: %v", err)
 	}
 
-	const callers = 2
-	results := make(chan error, callers)
+	results := make(chan error, 2)
 	var start sync.WaitGroup
-	start.Add(callers)
-	for i := 0; i < callers; i++ {
+	start.Add(2)
+	for i := 0; i < 2; i++ {
 		go func() {
 			start.Done()
 			results <- CloseOwnedObjectReferences(owned)
@@ -58,17 +57,24 @@ func TestCloseOwnedObjectReferencesSerializesConcurrentLeafRelease(t *testing.T)
 	case <-time.After(2 * time.Second):
 		t.Fatal("no Release callback started")
 	}
-	close(state.release)
-
-	for i := 0; i < callers; i++ {
-		select {
-		case err := <-results:
-			if err != nil {
-				t.Fatalf("concurrent close %d: %v", i, err)
-			}
-		case <-time.After(2 * time.Second):
-			t.Fatal("concurrent close did not finish")
+	// Keep the first Release callback blocked until the overlapping caller
+	// has observed the documented in-progress error.
+	select {
+	case err := <-results:
+		if !errors.Is(err, ErrObjectReferenceReleaseInProgress) {
+			t.Fatalf("overlapping close error = %v, want ErrObjectReferenceReleaseInProgress", err)
 		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("overlapping close did not return while Release was in progress")
+	}
+	close(state.release)
+	select {
+	case err := <-results:
+		if err != nil {
+			t.Fatalf("active close: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("active close did not finish")
 	}
 	if got := state.attempts.Load(); got != 1 {
 		t.Fatalf("Release attempts = %d, want exactly one", got)

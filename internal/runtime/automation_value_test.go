@@ -1299,8 +1299,10 @@ func TestAutomationValueValidatePropagatesOwnedByRefSnapshotReleaseFailure(t *te
 	if err:=descriptor.Validate();err==nil || !strings.Contains(err.Error(),wantErr.Error()) {
 		t.Fatalf("Validate error=%v, want owned snapshot Release failure",err)
 	}
-	if err:=cell.Close();err!=nil {t.Fatalf("close source cell: %v",err)}
-	if source.closed!=1 {t.Fatalf("source Close count=%d, want 1",source.closed)}
+	if err:=cell.Close();err==nil || !strings.Contains(err.Error(),wantErr.Error()) {
+		t.Fatalf("close source cell error=%v, want retained snapshot Release failure",err)
+	}
+	if source.closed!=1 {t.Fatalf("source Close count=%d, want 1 despite retained snapshot cleanup failure",source.closed)}
 }
 
 
@@ -1865,8 +1867,8 @@ func TestAutomationValueToVariantRetainsNestedByRefRollbackFailure(t *testing.T)
 	if _, err := AutomationValueToVariant(value); err == nil {
 		t.Fatal("expected later array element Decimal conversion to fail")
 	}
-	if object.clones != 2 || object.lastClone == nil || object.lastClone.closed != 1 {
-		t.Fatalf("conversion snapshots=%d, last snapshot=%v; want validation snapshot plus one failed conversion snapshot", object.clones, object.lastClone)
+	if object.clones != 1 || object.lastClone == nil || object.lastClone.closed != 1 {
+		t.Fatalf("conversion snapshots=%d, last snapshot=%v; want exactly one conversion snapshot, released once on rollback", object.clones, object.lastClone)
 	}
 	if object.closed != 0 {
 		t.Fatal("rollback failure released the source reference-cell object")
@@ -2654,9 +2656,6 @@ func (reference *growingAutomationValueReference) Identity() string { return ref
 
 func (reference *growingAutomationValueReference) Read() (AutomationValue, uint64, error) {
 	reference.reads++
-	if reference.reads == 1 {
-		return AutomationValue{VARTYPE: AutomationVTI4, Value: int32(9)}, 1, nil
-	}
 	if reference.next == nil {
 		reference.next = &growingAutomationValueReference{identity: reference.identity + "/next"}
 	}

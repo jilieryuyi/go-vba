@@ -1322,7 +1322,11 @@ func TestSetArrayAtRejectsForeignUDTThroughNestedArrayFields(t *testing.T) {
 		})),
 	})
 	if err := parentArray.SetArrayAt([]int64{0}, foreignParent); !errors.Is(err, ErrTypeMismatch) {
-		t.Fatalf("foreign nested UDT identity error = %v, want ErrTypeMismatch", err)
+		var runtimeErr *RuntimeError
+		if errors.As(err, &runtimeErr) {
+			t.Fatalf("foreign nested UDT identity error = %v (runtime number=%d cause=%T %v), want ErrTypeMismatch", err, runtimeErr.Number, runtimeErr.Cause, runtimeErr.Cause)
+		}
+		t.Fatalf("foreign nested UDT identity error = %v (type=%T), want ErrTypeMismatch", err, err)
 	}
 }
 
@@ -1994,10 +1998,11 @@ func (o *closeFailOwnedObject) CloneAutomationObjectReference() (Object, error) 
 }
 
 func (o *closeFailOwnedObject) Close() error {
-	if !o.closed {
-		o.closed = true
-		o.state.releases++
+	if o.closed {
+		return nil
 	}
+	o.closed = true
+	o.state.releases++
 	return o.closeErr
 }
 
