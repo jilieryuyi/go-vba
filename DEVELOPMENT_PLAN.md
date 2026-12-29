@@ -21981,3 +21981,22 @@ Next user-side Windows / Go 1.26.5 validation command (Go command only):
 ```bash
 go vet ./...
 ```
+
+
+
+## 2026-12-29 — Recheck vet log; fix missing GC roots in shared COM test fixtures
+
+- [x] Refresh remote `main`: latest uploaded test-log commit is `728b19f00d72cc981040e4b81577715c790f3cff`, updating root `debug.log`; its parent was plan commit `398340ecf7aa98e6b9d303e9bb2873dfd6b48f9f`.
+- [x] Enumerate root-level `/^debug.*\.log$/i` files: only `debug.log`, blob SHA `81403abb809e10b83dd5ea1c76633a62b25371f3`, 20,524 bytes.
+- [x] Read the complete log: `go test ./... -count=1 -timeout=900s` passed root plus all ten internal packages (runner `exit 0`); root-only uncached test passed (105.556s, runner `exit 0`). `go vet ./...` remains `exit 1` with 195 unsafe.Pointer diagnostics (54 production / 141 test-only). Bare `go vet` separately returned `exit 0`, but is not equivalent to `go vet ./...`.
+- [x] Start the test-only audit in shared `automation_dispatch_fixture_windows_test.go`. Found that both `newNativeAutomationDispatchFixture(nil)` and `newNativeAutomationUnknownFixture(nil)` stored a nil state in the global registry. Their fake COM object addresses are exposed as `uintptr`; the registry key therefore did not keep the Go object alive. In nil-state cases there was no strong Go reference from registry value to the object, so GC could reclaim the object while a wrapper still retained its numeric interface address. This was a concrete test-fixture lifetime defect (not a production COM defect).
+- [x] Correct both fixture constructors to allocate a default state when passed nil and always store the object in `state.fixtureObject`, making the registry value a strong GC root for the object and any embedded fake vtable storage. Added `TestNativeAutomationDispatchFixturesRetainObjectsWithoutExplicitState`, covering both IDispatch and IUnknown constructors across an explicit `runtime.GC()` and subsequent fake AddRef dereference.
+- [ ] Run the targeted Windows fixture regression test and inspect the uploaded result before proceeding to broader fixture groups. This code change has not yet been executed locally by the assistant or validated by the user.
+- [ ] Continue the 141 test-only vet sites, starting with Connection Point fixture storage and then the remaining shared dispatch/invoke helpers. Keep native allocation ownership distinct from Go-backed fixture storage; do not suppress vet diagnostics globally.
+- Validation boundary: latest test/vet output and source were inspected from remote `main`; the assistant did not execute Go tests or vet locally. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 validation command (Go command only):
+
+```bash
+go test ./internal/runtime -run '^TestNativeAutomationDispatchFixturesRetainObjectsWithoutExplicitState$' -count=1 -v -timeout=120s
+```
