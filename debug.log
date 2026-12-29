@@ -6,12 +6,12 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   0780f8b04..d559e3698  main       -> origin/main
-Updating 0780f8b04..d559e3698
+   28adcceae..6b22c23db  main       -> origin/main
+Updating 28adcceae..6b22c23db
 Fast-forward
  DEVELOPMENT_PLAN.md              | 13 +++++++++++++
- internal/runtime/variant_test.go | 12 +++++++++---
- 2 files changed, 22 insertions(+), 3 deletions(-)
+ internal/runtime/variant_test.go |  6 +++---
+ 2 files changed, 16 insertions(+), 3 deletions(-)
 
 ===== exit 0 =====
 
@@ -62,11 +62,7 @@ Fast-forward
 --- PASS: TestVariantCleanupDrainRejectsReentrantDrain (0.00s)
 === RUN   TestVariantCleanupDrainPreservesReferencesRetainedDuringDrain
 --- PASS: TestVariantCleanupDrainPreservesReferencesRetainedDuringDrain (0.00s)
-=== RUN   TestVariantCleanupDrainRetainsOnlyPanickingLeafForRetry
-    variant_test.go:327: state after panic: pending=2 draining=false, want 1/false
---- FAIL: TestVariantCleanupDrainRetainsOnlyPanickingLeafForRetry (0.00s)
-FAIL
-FAIL	github.com/jilieryuyi/go-vba/internal/runtime	3.381s
-FAIL
+PASS
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.392s
 
-===== exit 1 =====
+===== exit 0 =====
