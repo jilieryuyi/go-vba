@@ -22051,3 +22051,18 @@ go test ./internal/runtime -run '^TestNativeAutomationEventSourceSubscribeInvoke
 go test ./internal/runtime -run '^TestNativeAutomationEventSource' -count=1 -v -timeout=180s
   ```
 - Validation boundary: all test and vet outcomes above are user-reported from the uploaded log. The new pinning changes are source edits committed to `main`; no Go tests or vet were run by the assistant. CI/Actions were not inspected.
+
+
+## 2026-12-29 — Investigate forced-GC event-source regression
+
+- [x] Read the latest uploaded root `debug.log` (blob SHA `32bc015a89260440efe6101688de44269a323ded`). The uncached all-package suite passed (root plus all ten internal packages; runner exit 0), and the root-only uncached suite passed (149.887s; runner exit 0).
+- [x] Inspect the focused event-source lifecycle result: it failed during final source-reference cleanup with `IUnknown::Release vtable entry is NULL`. This is a real regression in the new forced-GC test path and must be resolved before accepting the pinning change.
+- [x] Inspect the test fixture: the fake COM object and its vtable backing array are Go allocations, but native-style interface/vtable references are carried as uintptr. The previous deferred KeepAlive was insufficient as a clear guarantee for the entire forced-GC native callback window; pin the inline object cell and vtable backing array for all three fake COM objects until source Release completes.
+- [x] Commit the fixture pinning correction in `7403dc4cb0ddff6744bebdde1bdec6a56efc547c`. This is a targeted test-fixture lifetime correction; it does not alter production COM cleanup behavior.
+- [ ] Re-run the focused lifecycle test on Windows / Go 1.26.5 and verify final source Release, connection-point cleanup, and sink teardown all pass under forced GC.
+- [ ] Re-run the broader `^TestNativeAutomationEventSource` group, then `go vet ./...`. The uploaded vet log still reports the same large family of unsafe.Pointer findings; its full tail should be checked after the focused regression is resolved. Do not claim the previous 195 count without verifying the entire current log.
+- Next user-side Windows / Go 1.26.5 validation command (Go command only):
+  ```bash
+go test ./internal/runtime -run '^TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle$' -count=1 -v -timeout=180s
+  ```
+- Validation boundary: test results above came from the user-uploaded log. The fixture pinning correction is committed but has not yet been executed by the assistant or validated by the user. CI/Actions were not inspected.
