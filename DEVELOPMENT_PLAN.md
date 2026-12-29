@@ -21883,3 +21883,21 @@ Next user-side Windows / Go 1.26.5 Bash validation command (Go command only):
 ```bash
 go test ./ -count=1 -timeout=900s
 ```
+
+
+## 2026-12-29 — Record root-only uncached test output and persistent runner-status discrepancy
+
+- [x] Refresh remote `main`: latest commit is `3f607d5881fd6b8e93904d5a9f2b185b48f73f01` (`debug test`); its parent is `11498ba37762612690d3a509bc46d0787df30d0d`. The two newest commits are test-log updates; no production or test source change is indicated by the latest log commit.
+- [x] Enumerate every root-level `debug*.log` file. Only `debug.log` exists (blob `d6c1e55144674af040d7eec7f5cb3fc5d744ea87`, 288 bytes).
+- [x] Read the complete current log. The user ran `go test ./ -count=1 -timeout=900s`; the Go package output is `ok github.com/jilieryuyi/go-vba 328.512s`, but the surrounding runner records `exit 1`.
+- [x] Reclassify the result: the root package reports success, so the log contains no named failing test or Go test failure output. However, the runner's nonzero status remains authoritative evidence that the overall invocation did not conclusively succeed. The log does not independently expose the Go process exit code, so it cannot distinguish a Go process failure after printing the package line from a wrapper/runner status-reporting defect.
+- [x] Confirm the previous requested root-only diagnostic was executed with the requested uncached flag and 900-second Go timeout. Do not repeat it blindly and do not modify application code to compensate for an unexplained outer status.
+- [ ] Obtain one unambiguous process-level result for the root-only command from a native terminal invocation (not merely the wrapper's final status). If Go itself exits 0, treat the runner discrepancy as an execution-harness issue and proceed with the pending `go vet ./...` unsafe.Pointer audit; if Go exits nonzero, capture the complete raw Go output and diagnose that failure before touching source.
+- [ ] Once process status is established, resume the Windows unsafe.Pointer review by conversion pattern and backing-storage lifetime; keep the WAL writer-lease close/cleanup audit separate unless a focused reproduction demonstrates a real failure.
+- Validation boundary: the log and plan were read from remote `main`; no Go tests or vet were executed by the assistant. No CI/Actions were inspected.
+
+Next user-side Windows / Go 1.26.5 validation command (Go command only; run directly in a native terminal and report the terminal's own exit status):
+
+```bash
+go test ./ -count=1 -timeout=900s
+```
