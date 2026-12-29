@@ -21337,3 +21337,11 @@ go test . -run '(?i)(cleanup|dependent|dependency|CloneTokenAfterReentrant)' -co
 
 ---
 
+## 2026-12-29 — Tester batch timed out; post-revert validation remains unknown
+
+- [x] Record the user's tester report: batch `1c25bdc1-de87-43e7-a63a-ef80790db83b` did not return within the 20-minute overall limit. This is an orchestration/result-retrieval timeout, not a test pass and not evidence that an individual Go test failed.
+- [x] Inspect the root of current `main`: the only matching result file is `debug.log`; no newer `debug*.log` was present. Its recorded full-suite failures and passing root-package run belong to the pre-revert state at `58d244844e2a26d239482c87a573a1aee86660dc`, so they cannot establish the outcome after revert commit `bf73fa312bc87dbbd9e3b89aafff08e577aacb26`.
+- [x] Inspect the exact test names in current source for the next focused verification. Confirmed names include the reentrant/concurrent object-reference close tests, ByRef snapshot tests, Windows VARIANTARG cleanup tests, Byte coercion, comparison/Like, and the exact VBA file-date endpoint test.
+- [ ] Re-run a bounded focused group on Windows after `git pull --ff-only`; capture the command's real exit code and complete output in root `debug.log`. If the runner again times out, split the command into smaller package/test-name batches and do not report an unknown result as pass/fail.
+- [ ] Only after the focused group completes, continue isolating the remaining full-suite regressions. Do not combine unrelated runtime semantics into one broad change.
+- Validation boundary: the 20-minute tester timeout and old log contents are user-reported/repository-observed respectively. No Go tests were executed by the assistant. CI/Actions were not inspected.
