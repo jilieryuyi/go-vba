@@ -445,6 +445,7 @@ func TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullC
 		if pointer != sourcePointer {
 			t.Errorf("QueryInterface pointer=%#x; want source %#x", pointer, sourcePointer)
 		}
+		goruntime.GC()
 		*(*uintptr)(unsafe.Pointer(result)) = containerPointer
 		return 0
 	}
@@ -452,6 +453,7 @@ func TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullC
 		if container != containerPointer {
 			t.Errorf("FindConnectionPoint container=%#x; want %#x", container, containerPointer)
 		}
+		goruntime.GC()
 		*(*uintptr)(unsafe.Pointer(result)) = pointPointer
 		return 0
 	}
@@ -463,6 +465,7 @@ func TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullC
 		if nativeEventAddRef(sink) == 0 {
 			t.Error("fake COM Advise could not AddRef the event sink")
 		}
+		goruntime.GC()
 		*(*uint32)(unsafe.Pointer(cookie)) = 91
 		return uintptr(uint32(0x80004005))
 	}
@@ -590,6 +593,7 @@ func TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle(t *te
 		if pointer != sourcePointer {
 			t.Errorf("QueryInterface pointer=%#x; want source %#x", pointer, sourcePointer)
 		}
+		goruntime.GC()
 		*(*uintptr)(unsafe.Pointer(result)) = containerPointer
 		return 0
 	}
@@ -597,6 +601,7 @@ func TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle(t *te
 		if container != containerPointer {
 			t.Errorf("FindConnectionPoint container=%#x; want %#x", container, containerPointer)
 		}
+		goruntime.GC()
 		*(*uintptr)(unsafe.Pointer(result)) = pointPointer
 		return 0
 	}
@@ -609,6 +614,7 @@ func TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle(t *te
 		if nativeEventAddRef(sink) == 0 {
 			t.Error("fake COM Advise could not AddRef the event sink")
 		}
+		goruntime.GC()
 		*(*uint32)(unsafe.Pointer(cookie)) = 92
 		return 0
 	}
