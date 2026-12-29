@@ -21755,3 +21755,28 @@ go test ./internal/runtime -run '^TestDateFromOADateCivilRangeBoundaries$' -coun
 ```bash
 go test ./internal/runtime -run '^(TestAutomationValueValidatePropagatesOwnedByRefSnapshotReleaseFailure|TestAutomationValueToVariantRetainsNestedByRefRollbackFailure|TestAutomationValueConversionBoundsChangingByRefSnapshots|TestNativeAutomationVariantArgBufferCleansPartialBuild|TestNativeAutomationVariantArgBufferRetriesOnlyFailedClear|TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray|TestNativeAutomationVariantDecimalUsesOverlayLayout|TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArraysAfterLaterMarshalFailure|TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure|TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow|TestLikeRejectsMalformedPatternsAndTypes|TestCompareValuesErrorAgainstNonErrorIsTypeMismatch|TestCloseOwnedObjectReferencesSerializesConcurrentLeafRelease|TestSetArrayAtRejectsForeignUDTThroughNestedArrayFields|TestSetFieldReportsCommittedReplacementWhenOldReleaseFails)$' -count=1 -v -timeout=180s
 ```
+
+
+## 2026-12-29 — Runtime package regression log triage: 15 failures classified
+
+- [x] Read the latest root `debug.log` from remote `main`. The user-run command was `go test ./internal/runtime -count=1 -timeout=300s`; it failed in 5.712s with exit 1 and reported 15 failing tests. `debug1.log` through `debug5.log` are absent (404).
+- [x] Confirm the previous OLE DATE lower-bound regression is no longer in the package failure list.
+- [x] Inspect the failing tests and current implementations in `automation_value.go`, `automation_owned_reference.go`, `automation_variant_windows.go`, `coercion.go`, `comparison.go`, and `variant.go`.
+- [x] Identify several internally contradictory or invalid regression expectations that must be reconciled before changing production semantics:
+  - `TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow` reads a Byte result through `Int64()`; Byte is an unsigned subtype and the matching accessor is `Uint64()`. The observed subtype mismatch is not evidence that Byte conversion returned the wrong value.
+  - `TestLikeRejectsMalformedPatternsAndTypes` expects `Long(1)` to be rejected, while the adjacent `TestLikeCoercesStringConvertibleVariants` explicitly requires numeric-to-String coercion. The negative case should use a genuinely non-convertible value, not Long.
+  - `TestCompareValuesErrorAgainstNonErrorIsTypeMismatch` conflicts with the earlier comparison regression that explicitly requires a single Error operand to propagate as Error. The implementation comment and current branch behavior also describe Error propagation. Resolve the language/API contract and make the tests consistent rather than changing semantics to satisfy both contradictory tests.
+  - `TestNativeAutomationVariantArgBufferRetriesOnlyFailedClear` expects forward cleanup order although `NativeAutomationVariantArgBuffer.Clear` documents and implements reverse-order cleanup; the partial-build tests also assert reverse order.
+  - The two partial VARIANTARG build tests use a nil `VT_DISPATCH` value as the supposed unsupported argument. A null dispatch is a valid representation of VBA `Nothing` and is deliberately emitted by `VariantToAutomationValue(Nothing())`; use a non-native dispatch wrapper to inject a marshalling failure.
+  - `TestNativeAutomationVariantDecimalUsesOverlayLayout` supplies a decimal whose scaled coefficient exceeds the 96-bit COM DECIMAL magnitude. The test input must be replaced with an in-range value while preserving the intended scale/sign overlay assertions.
+- [x] Confirm remaining substantive areas still need implementation-level investigation: ByRef snapshot cleanup/retry and changing-reference depth accounting; concurrent object-reference close coordination; nested UDT declaration identity through array fields; and committed UDT field replacement when the previous object's Release fails.
+- [ ] Reconcile the contradictory test expectations and invalid fixtures above in their existing module test files (do not add more test files), then rerun the affected Windows/runtime focused tests.
+- [ ] Investigate the remaining ByRef, object-close concurrency, nested UDT identity, and UDT field replacement failures separately. Preserve retryable cleanup obligations and declaration identity checks; do not suppress errors or weaken ownership checks.
+- [ ] Only after the focused batches are green, rerun `go test ./internal/runtime -count=1 -timeout=300s`, then consider broader repository validation. The Windows WAL Writer Lease marker-removal hang remains a separate outstanding issue.
+- Validation boundary: all test outcomes above are from the user's local tester log read from remote `debug.log`. The assistant inspected remote source and plan files but did not execute Go tests. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 Bash validation command (reproduce the current unresolved runtime regressions after the test-contract corrections are committed):
+
+```bash
+go test ./internal/runtime -count=1 -timeout=300s
+```
