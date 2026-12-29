@@ -16,7 +16,11 @@ func newMarshaledTestCOMPointer() (uintptr, func()) {
 	vtable[0], vtable[1], vtable[2] = 1, 2, 3
 	object := new([1]uintptr)
 	object[0] = uintptr(unsafe.Pointer(&vtable[0]))
+	var pin runtime.Pinner
+	pin.Pin(&vtable[0])
+	pin.Pin(&object[0])
 	return uintptr(unsafe.Pointer(&object[0])), func() {
+		pin.Unpin()
 		runtimeKeepAliveMarshaledTest(vtable, object)
 	}
 }
@@ -73,6 +77,10 @@ func TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot(t *testing.T) {
 		id, _, _ := nativeCOMGetCurrentThreadID.Call()
 		marshalThread = uint32(id)
 		if unknown != dispatch { t.Errorf("marshal pointer=%#x want=%#x", unknown, dispatch) }
+		runtime.GC()
+		if got := *(*nativeCOMGUID)(unsafe.Pointer(iid)); got != nativeCOMGUID(nativeCOMIIDDispatch) {
+			t.Errorf("marshal IID=%#v want IID_IDispatch", got)
+		}
 		*(*uintptr)(unsafe.Pointer(streamOut)) = stream
 		return 0
 	}
@@ -80,6 +88,10 @@ func TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot(t *testing.T) {
 		id, _, _ := nativeCOMGetCurrentThreadID.Call()
 		unmarshalThread = uint32(id)
 		if receivedStream != stream { t.Errorf("stream=%#x want=%#x", receivedStream, stream) }
+		runtime.GC()
+		if got := *(*nativeCOMGUID)(unsafe.Pointer(iid)); got != nativeCOMGUID(nativeCOMIIDDispatch) {
+			t.Errorf("unmarshal IID=%#v want IID_IDispatch", got)
+		}
 		// CoGetInterfaceAndReleaseStream consumes and releases the stream.
 		if err := releaseNativeAutomationInterface(receivedStream); err != nil { t.Errorf("release stream: %v", err) }
 		*(*uintptr)(unsafe.Pointer(resultOut)) = unmarshaled
