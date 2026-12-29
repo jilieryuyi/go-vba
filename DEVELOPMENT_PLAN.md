@@ -22578,3 +22578,30 @@ Focused Class Race gate:
 ```bash
 go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
 ```
+
+## 2026-12-30 — Staging Save reproduces cleanly in isolation; full-suite timeout moves to WAL writer-lease cleanup
+
+- [x] Refresh remote `main` at `eac16bcadb94fb7a16c36fb5c86bc5981123eee5` (parent `8a81b1c078c9ab448271d3f2cafa1972ab0f5da1`). The upload commit changes only root `debug.log` (119 additions, 335 deletions); no source, test, or plan file changed. Root contains exactly one `debug*.log`: `debug.log`, 49,347 bytes / 704 lines, blob SHA `7e9689bc23948b33da1a6321f74e33530b155dae`.
+- [x] Log records `git checkout .` and `git pull` exit 0; pull fast-forwards from `0a227d635` to `8a81b1c07`.
+- [x] `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics; no reduction is evidenced.
+- [x] Full root test command `go test -timeout=60s` exits 1 after 60.233s. The active timed-out test is now `TestWALWriterLeaseCrashRequiresVerifiedStaleCleanup`. Stack: test calls `HostArgumentTransactionRegistryWAL.Close` -> `releaseHostArgumentTransactionWALWriterLease` -> `removeHostArgumentTransactionWALWriterLeaseMarkerLocked` -> `verifyHostArgumentTransactionWALWriterDirectory` -> Windows `os.Stat` -> `syscall.GetFileAttributesEx`. The blocking operation is path metadata lookup during WAL writer-lease marker cleanup; this is distinct from the previous staging Save / `os.SameFile` timeout and from the older checkpoint snapshot scanner stall. The exact OS/filesystem cause is not established.
+- [x] Focused staging reproduction `go test . -run '^TestFileTransactionStagingStoreConcurrentIdenticalSave$' -count=1 -v -timeout=180s` passes (0.99s; package 1.217s). This shows the prior staging timeout did not reproduce in this isolated run; it does not prove the path is permanently fixed.
+- [x] Focused Class Race command still exits 1: 99 PASS, 1 FAIL, 6 `WARNING: DATA RACE` reports in 100 iterations. Race report remains associated with shared state in `(*EvaluationContext).newClassInstanceDefinition`; no fix is evidenced.
+- [ ] P1: investigate and reproduce `TestWALWriterLeaseCrashRequiresVerifiedStaleCleanup` alone. Trace the Windows `GetFileAttributesEx` call from directory verification during final WAL writer-lease release; inspect pinned-directory/root identity and marker cleanup ordering. Preserve stale-owner verification, exact marker ownership, replacement detection, cleanup retry, and lease safety. Do not bypass directory verification or simply increase the timeout.
+- [ ] Keep Class-construction Race as a separate P1 blocker. Isolate per-construction execution state while preserving Context resource ownership/cleanup, nested construction, rollback/retry, and Host callback reentrancy; do not hold a coarse lock across callbacks. Require 100/100 focused Race passes with zero Race reports, then run the interpreter package Race suite.
+- [ ] The staging concurrent-identical-Save test passed in isolation; retain its concurrency/idempotence regression and rerun it after any shared lease/identity changes. Do not close the issue solely on one pass.
+- [ ] Continue triaging all 197 unsafe-pointer vet findings by provenance, lifetime, and API boundary; no suppressions or mechanical conversion rewrites.
+- [ ] The prior WAL checkpoint JSON snapshot-validation stall and earlier staging `os.SameFile` stall were not observed in this run; retain them as historical intermittent timeout evidence and keep diagnoses separate.
+- Validation boundary: evidence is from the user's uploaded Windows / Go 1.26.5 `debug.log`, plus remote GitHub metadata/file inspection. No local Go tests/vet were executed and no production/test source was modified in this environment. CI/Actions were not inspected.
+
+Next focused reproduction for the current full-suite timeout:
+
+```bash
+go test . -run '^TestWALWriterLeaseCrashRequiresVerifiedStaleCleanup$' -count=1 -v -timeout=180s
+```
+
+Focused Class Race gate:
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+```
