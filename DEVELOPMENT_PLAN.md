@@ -1,3 +1,31 @@
+## 2026-12-29 — Correct fake COM pinning placement in event lifecycle regression
+
+### 最新日志核对
+
+- 根目录 `debug.log` SHA 仍为 `32bc015a89260440efe6101688de44269a323ded`，与上一轮读取的文件完全相同；仓库根目录不存在 `debug1.log` / `debug2.log`。因此本轮没有新的用户测试结果可供确认。
+- 旧日志报告全仓库 `go test ./... -count=1 -timeout=900s` 和根包 `go test ./ -count=1 -timeout=900s` 通过；定向事件源生命周期测试仍失败，报错为 fake source 的 `IUnknown::Release vtable entry is NULL`。
+- 旧日志中的 `go vet ./...` 仍报告大量 `possible misuse of unsafe.Pointer`，该项尚未处理，也未从旧日志推算新的告警数量。
+
+### 代码复核与修正
+
+- [x] 复核上一轮的 pinning 提交，发现 `goruntime.Pinner` 实际插入了相邻的 Advise 失败回滚测试，而不是失败的 `TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle`。
+- [x] 将 fake source、connection container、connection point 三个对象的内嵌接口单元及独立 vtable backing array 固定，移动到真正触发强制 GC 的生命周期测试中。
+- [x] 移除相邻测试中无关的 pinning，保留其原有 `KeepAlive` 生命周期保护。
+- [ ] 在 Windows / Go 1.26.5 上运行下面的单测，确认 source 的 Release vtable 项不再丢失，且完整的事件回调、重入取消订阅和资源释放断言通过。
+- [ ] 定向单测通过后，再运行整个 `TestNativeAutomationEventSource` 测试组。
+- [ ] 之后独立处理 `go vet ./...` 的 unsafe.Pointer 告警；按实际指针来源和生命周期分组审查，不以抑制诊断代替修复。
+
+### 验证边界与下一步
+
+- 本轮修正已提交到唯一的 `main` 分支；未在此环境执行 Go 测试。必须以用户本地 Windows 测试日志验证。
+- CI/Actions 结果不纳入判断。
+- Next user-side command:
+  ```bash
+go test ./internal/runtime -run '^TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle$' -count=1 -v -timeout=180s
+  ```
+
+---
+
 ## 2026-12-29 — Reconcile runtime regressions from prior release-state change
 
 ### 最新 debug.log 结果
