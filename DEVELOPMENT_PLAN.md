@@ -21803,3 +21803,22 @@ Next user-side Windows / Go 1.26.5 Bash validation command:
 ```bash
 go test ./internal/runtime -run '^(TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow|TestLikeRejectsMalformedPatternsAndTypes|TestCompareValuesPropagatesSingleErrorOperand|TestNativeAutomationVariantArgBufferCleansPartialBuild|TestNativeAutomationVariantArgBufferRetriesOnlyFailedClear|TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray|TestNativeAutomationVariantDecimalUsesOverlayLayout|TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure|TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure)$' -count=1 -v -timeout=180s
 ```
+
+
+
+## 2026-12-29 — Reconcile latest full-suite log and isolate root-package timeout
+
+- [x] Confirm the remote development branch remains `main`; the branch search returned `main` and no alternate development branch was selected.
+- [x] Read the latest root `debug.log`. The user-run `git pull` reported `Already up to date.`.
+- [x] Record the `go test ./... -count=1 -timeout=900s` output: every listed package printed an `ok` line, including the root package (363.201s) and `internal/runtime` (5.645s). The surrounding runner nevertheless recorded `exit 1`; without the Go process's independently captured exit status, classify this as an unresolved runner/process-status discrepancy rather than a confirmed Go test failure or an unqualified repository pass.
+- [x] Inspect the subsequent diagnostic `go test ./ -timeout=60s` stack. It timed out in `TestReceiptAndHostRecoveryConvergeAcrossStoreReopenAfterHostEffect`, with the blocked goroutine in Windows `ReadFile` while reading the recovery fencing epoch through `CurrentFencingEpoch` during guarded receipt publication.
+- [x] Compare the diagnostic timeout with the preceding root-package runtime of 363.201 seconds. A 60-second package timeout is insufficient to establish a deadlock or a new regression; do not change production locking or file I/O based on this truncated run alone.
+- [ ] Re-run the root package alone with a 900-second Go timeout. If it passes, retain the full-suite package results as corroborating evidence and investigate the outer runner's exit-1 reporting separately; if it fails, use the complete timeout stack and exact test output to isolate the recovery-epoch read path.
+- [ ] After resolving the runner-status discrepancy, continue the outstanding Windows WAL Writer Lease marker-removal and recovery-epoch lifecycle audit. Preserve the existing ownership, fencing, and cleanup guarantees.
+- Validation boundary: results above are user-run outputs read from remote `debug.log`; no Go tests were executed by the assistant. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 Bash validation command (Go command only):
+
+```bash
+go test ./ -count=1 -timeout=900s
+```
