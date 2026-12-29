@@ -21463,3 +21463,21 @@ printf 'GO_TEST_EXIT_CODE=%s\\n' "$rc"
 exit "$rc"
   ```
 - Validation boundary: the 11-pass/1-fail result is user-reported and recorded in the current root `debug.log`; the fixture diagnosis is based on the current `SetField` implementation and neighboring tests. The fixture correction is committed remotely but remains unvalidated on Windows / Go 1.26.5. No Go tests were run in the assistant environment. CI/Actions were not inspected.
+
+
+## 2026-12-29 — Confirm the corrected UDT race test and resume combined validation
+
+- [x] Read the latest root `debug.log` from commit `293e2475796da4f1a29f869317bc116e82ebe73a`. It records successful `git pull --ff-only`, then the isolated `TestSetFieldRejectsMutationWhileOwnedUDTIsClosing` test passing; package result is `ok github.com/jilieryuyi/go-vba/internal/runtime 2.304s`, and the outer command exit is 0.
+- [x] Confirm the prior 11-pass/1-fail batch is no longer the current validation result: its only failure was the invalid scalar test fixture, and the corrected isolated regression now passes.
+- [ ] Re-run the full 12-test Close/cleanup regression batch against the corrected test. Capture each selected test's PASS/FAIL and the outer exit status in root `debug.log`.
+- [ ] If all 12 pass, run `go test ./internal/runtime -count=1 -timeout=600s`; if any fail, isolate the exact failure before changing production code.
+- Next user-side Bash validation command:
+  ```bash
+git pull --ff-only
+
+go test ./internal/runtime -run '^(TestObjectReferenceCloseStateRejectsReentrantRelease|TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts|TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError|TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic|TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease|TestSetArrayAtRejectsMutationWhileOwnedArrayIsClosing|TestSetFieldRejectsMutationWhileOwnedUDTIsClosing|TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds|TestSetObjectReferenceRejectsMutationWhileOwnedSlotIsClosing|TestCloseOwnedObjectReferencesRejectsReentrantCloseAndMutation|TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce|TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight)$' -count=1 -v -timeout=120s
+rc=$?
+printf 'GO_TEST_EXIT_CODE=%s\\n' "$rc"
+exit "$rc"
+  ```
+- Validation boundary: the isolated PASS and exit 0 are user-run results recorded in root `debug.log`. The 12-test combined batch and broader runtime package remain pending. No Go tests were run in the assistant environment. CI/Actions were not inspected.
