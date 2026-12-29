@@ -272,7 +272,7 @@ func TestVariantCleanupDrainPreservesReferencesRetainedDuringDrain(t *testing.T)
 	}
 }
 
-func TestVariantCleanupDrainRetainsOnlyPanickingLeafForRetry(t *testing.T) {
+func TestVariantCleanupDrainRestoresDetachedBatchAfterPanicForRetry(t *testing.T) {
 	state := &objectReferenceCleanupState{}
 	panicValue := errors.New("native Release panic")
 	var orderMu sync.Mutex
@@ -323,8 +323,8 @@ func TestVariantCleanupDrainRetainsOnlyPanickingLeafForRetry(t *testing.T) {
 	state.mu.Lock()
 	pending, draining := len(state.pending), state.draining
 	state.mu.Unlock()
-	if pending != 1 || draining {
-		t.Fatalf("state after panic: pending=%d draining=%t, want 1/false", pending, draining)
+	if pending != 2 || draining {
+		t.Fatalf("state after panic: pending=%d draining=%t, want restored batch 2/false", pending, draining)
 	}
 
 	first.onClose = nil
