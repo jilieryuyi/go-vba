@@ -21560,3 +21560,20 @@ go test . -run '^(TestPublicHostTransactionAdapterRetriesCloneRollbackAfterRelea
 
 
 - [x] Follow-up review: owner registration diagnostics now use the same live-leaf count as `PendingObjectReferenceCleanup.Status`, so externally completed cleanup is not re-counted at registration or during pruning. Removed the obsolete top-level in-flight counter; the actual detached Variant batch is retained for accurate live-leaf accounting.
+
+
+## 2026-12-29 — Validate live-leaf accounting against panic-progress tests
+
+- [x] Read latest `debug.log` at main HEAD `639f93027701aefcd6e3f6e633b3d7e051bcf13e`. External Environment queue pruning, non-owner rollback retry, both Clone Retain-panic rollback cases, and both public Host adapter Release-panic regressions passed.
+- [x] Three remaining runtime failures were stale expected counts, not cleanup regressions. The retry loop releases in reverse order; after a later leaf panics, previously visited leaves remain closed (the close-state is shared across the restored batch). `PendingObjectReferenceCleanup.Status` intentionally reports only still-open leaves, so post-panic counts are 3 for the four-reference flat case, 2 for the nested-array case, and 2 for the five-reference UDT case. Update only those three assertions and clarify why the counts shrink; preserve the lease-call and subsequent-retry assertions.
+- [x] Root-package `go test -timeout=60s` remains independently blocked in `TestWALHostArgumentTransactionOperationRegistryPersistsAndReplaysTransitions`, in Windows WAL lease-marker removal via `openHostArgumentTransactionStoreEntryAtWithAccess`. This is separate from the runtime cleanup batch and is not attributed to the live-leaf accounting change.
+- [ ] Re-run the runtime cleanup regression set and public Host adapter regressions on Windows / Go 1.26.5.
+- [ ] Continue the remaining cleanup test audit (detach fixture, array rollback setup, nested composite element type, reverse-order idempotence, concurrent-close contract) only after the focused batch is green.
+- Next user-side Bash validation commands:
+  ```bash
+go test ./internal/runtime -run '^(TestOwnerTokenPrunesCleanupCompletedByEnvironmentQueue|TestObjectReferenceOwnerDoneWaitsForNonOwnerLeaseRollbackCleanup|TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup|TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback|TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic|TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress|TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress|TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress|TestOwnerTokenRetryPendingCleanupsRestoresBatchAdmissionAfterPanic)$' -count=1 -v -timeout=120s
+  ```
+  ```bash
+go test . -run '^(TestPublicHostTransactionAdapterRetriesCloneRollbackAfterReleasePanic|TestAdapterCloseRetainsPendingCloneCleanupAfterReleasePanic)$' -count=1 -v -timeout=90s
+  ```
+- Validation boundary: the pass/fail results above are from the user's Windows / Go 1.26.5 run in `debug.log`. This turn changes three test expectations and records the diagnosis; tests have not been executed by the assistant. CI/Actions were not inspected.
