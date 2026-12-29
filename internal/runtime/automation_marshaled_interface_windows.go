@@ -95,18 +95,27 @@ func cleanupNativeAutomationMarshaledLeaseAfterFailure(stream uintptr, cause err
 // the marshaling stream owns the transport obligation thereafter.
 func marshalNativeAutomationPointer(pointer uintptr, iid NativeAutomationInterfaceID) (*NativeAutomationMarshaledInterface, error) {
 	if pointer == 0 { return nil, errors.New("nil COM interface pointer") }
-	var stream uintptr
-	guid := nativeCOMGUID(iid)
+	// The COM call receives these Go-owned buffers as uintptr values. Pin
+	// both for the entire callback window: tests and host shims may re-enter Go
+	// and trigger GC before writing the native output buffer.
+	guid := new(nativeCOMGUID)
+	*guid = nativeCOMGUID(iid)
+	stream := new(uintptr)
+	var pin runtime.Pinner
+	pin.Pin(guid)
+	pin.Pin(stream)
+	defer pin.Unpin()
 	var hr uintptr
 	callErr := runNativeAutomationCallback("CoMarshalInterThreadInterfaceInStream", func() error {
-		hr = nativeCOMMarshalCall(uintptr(unsafe.Pointer(&guid)), pointer, uintptr(unsafe.Pointer(&stream)))
+		hr = nativeCOMMarshalCall(uintptr(unsafe.Pointer(guid)), pointer, uintptr(unsafe.Pointer(stream)))
 		return nil
 	})
 	runtime.KeepAlive(guid)
+	runtime.KeepAlive(stream)
 	marshalErr := callErr
 	if marshalErr == nil && int32(uint32(hr)) < 0 {
 		marshalErr = fmt.Errorf("CoMarshalInterThreadInterfaceInStream failed: HRESULT %#x", uint32(hr))
-	} else if marshalErr == nil && stream == 0 {
+	} else if marshalErr == nil && *stream == 0 {
 		marshalErr = errors.New("CoMarshalInterThreadInterfaceInStream succeeded with NULL IStream")
 	}
 	temporaryReleaseErr := releaseNativeAutomationInterface(pointer)
@@ -120,11 +129,11 @@ func marshalNativeAutomationPointer(pointer uintptr, iid NativeAutomationInterfa
 	}
 	if marshalErr != nil {
 		var streamCleanup *NativeAutomationReferenceCleanupError
-		if stream != 0 {
+		if *stream != 0 {
 			// A failed HRESULT does not establish valid marshal data, so only
 			// release the unexpected IStream output; do not call
 			// CoReleaseMarshalData on an unsuccessful marshal operation.
-			marshalErr = cleanupNativeAutomationReferenceAfterFailure(stream, marshalErr)
+			marshalErr = cleanupNativeAutomationReferenceAfterFailure(*stream, marshalErr)
 			errors.As(marshalErr, &streamCleanup)
 		}
 		if temporaryReleaseCleanup != nil && streamCleanup != nil {
@@ -144,9 +153,9 @@ func marshalNativeAutomationPointer(pointer uintptr, iid NativeAutomationInterfa
 		// The stream contains valid marshal data, so release the marshal data
 		// before releasing IStream. Close remembers which step completed and
 		// retains the remaining obligation if either native operation fails.
-		return nil, cleanupNativeAutomationMarshaledLeaseAfterFailure(stream, temporaryReleaseErr, temporaryReleaseCleanup)
+		return nil, cleanupNativeAutomationMarshaledLeaseAfterFailure(*stream, temporaryReleaseErr, temporaryReleaseCleanup)
 	}
-	return &NativeAutomationMarshaledInterface{stream: stream, iid: iid}, nil
+	return &NativeAutomationMarshaledInterface{stream: *stream, iid: iid}, nil
 }
 
 // MarshalDispatchReference marshals a separately AddRef'd IDispatch pointer
@@ -298,22 +307,28 @@ func consumeNativeAutomationMarshaledInterface(lease *NativeAutomationMarshaledI
 	lease.consumed = true
 	lease.mu.Unlock()
 
-	var result uintptr
-	guid := nativeCOMGUID(lease.iid)
-	hr := nativeCOMUnmarshalCall(stream, uintptr(unsafe.Pointer(&guid)), uintptr(unsafe.Pointer(&result)))
+	guid := new(nativeCOMGUID)
+	*guid = nativeCOMGUID(lease.iid)
+	result := new(uintptr)
+	var pin runtime.Pinner
+	pin.Pin(guid)
+	pin.Pin(result)
+	defer pin.Unpin()
+	hr := nativeCOMUnmarshalCall(stream, uintptr(unsafe.Pointer(guid)), uintptr(unsafe.Pointer(result)))
 	runtime.KeepAlive(guid)
+	runtime.KeepAlive(result)
 	runtime.KeepAlive(lease)
 	if int32(uint32(hr)) < 0 {
 		err := fmt.Errorf("CoGetInterfaceAndReleaseStream failed: HRESULT %#x", uint32(hr))
-		if result != 0 {
+		if *result != 0 {
 			// COM returned an unexpected owned interface despite failure. Keep
 			// the Release obligation retryable if native cleanup itself fails.
-			return 0, cleanupNativeAutomationReferenceAfterFailure(result, err)
+			return 0, cleanupNativeAutomationReferenceAfterFailure(*result, err)
 		}
 		return 0, err
 	}
-	if result == 0 { return 0, errors.New("CoGetInterfaceAndReleaseStream succeeded with NULL COM interface") }
-	return result, nil
+	if *result == 0 { return 0, errors.New("CoGetInterfaceAndReleaseStream succeeded with NULL COM interface") }
+	return *result, nil
 }
 
 // Close releases marshal data and the stream for an unconsumed lease.
