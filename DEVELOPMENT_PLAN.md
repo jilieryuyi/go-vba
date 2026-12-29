@@ -22723,3 +22723,43 @@ Focused Class Race gate:
 ```bash
 go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
 ```
+
+
+## 2026-12-30 — Reconcile latest debug.log: cached full suite passes; race-enabled run stalls in Windows temp cleanup
+
+### 仓库与日志核对
+
+- [x] 确认远程仓库默认分支为 `main`，分支检索仅返回 `main`；未创建其他分支。
+- [x] 确认本轮开始时远程 `main` HEAD 为 `ae53aec19a1337ca700ca31e5b30cf726d9ea9fa`（提交信息 `debug test`）。该提交只更新根目录 `debug.log`，没有修改源码或测试。
+- [x] 读取最新根目录 `debug.log`，blob SHA：`fc4dec6bfc2c3496894a6152a21fd7cfc34318b7`。日志只包含 `debug.log`，没有证据表明存在其他匹配日志。
+- [x] 日志记录 `git checkout .` 与 `git pull` 均 exit 0，且 `git pull` 显示 `Already up to date.`。
+- [x] 日志中的 `go test ./... -timeout=300s` 对根包及全部子包均显示 `(cached)` 并 exit 0。该结果是缓存命中，不等同于本轮重新执行所有测试。
+- [x] `go vet ./...` 仍以多处 `possible misuse of unsafe.Pointer` 诊断失败；单独的 `go vet` exit 0 不能替代全模块检查。
+- [x] `go test -race -timeout=60s` exit 1，60 秒超时测试为 `TestMutationExecutorRetainsApplyingAfterDefinitiveNoEffectAndRetries`。超时栈显示该测试的 `t.TempDir` 清理在 Windows `os.RemoveAll` -> `os.removeAllFrom` -> `internal/syscall/windows.Deleteat` -> `syscall.CloseHandle` 路径中阻塞。当前栈快照没有显示测试主体的阻塞位置，也不能单凭该栈断言是业务锁死或句柄泄漏；需与测试自身结束时的文件句柄生命周期、Windows 文件系统/过滤驱动行为区分。
+
+### Class Race 与 WAL 状态
+
+- [x] 重新审查 `internal/interpreter/class_runtime.go` 的 `newClassInstanceDefinition`：构造期间仍直接交换共享 `EvaluationContext.Variables` 与 `EvaluationContext.Options`，并在 defer 中恢复；该设计仍与此前 Race Detector 报告一致，生产代码尚未修复。
+- [x] 最新 `debug.log` 没有运行此前指定的 Class Race 专项命令，因此不能将缓存全量测试通过解释为 Class Race 已消失，也不能推断其当前通过率。
+- [x] 本轮日志没有执行此前的 WAL mixed Append/CompactCheckpoint 或 Staging 跨进程写入专项测试；其历史超时/隔离通过结论继续分别保留，不从本轮结果推断已解决。
+- [ ] P1 Class-construction Race：继续追踪所有构造期对 `c.Variables` / `c.Options` 的读取路径，设计不复制同步原语、不共享可变执行帧、且不在 Host/VBA 回调期间持有粗粒度锁的隔离方案。必须保留 Context 资源注册、初始化/回滚、嵌套构造、Host 回调重入和关闭语义。不得仅通过串行化或弱化 Race 测试规避问题。
+- [ ] P1 Race-enabled temp cleanup stall：单独复现指定测试并观察其测试主体完成与 TempDir cleanup 的边界；检查该测试使用的文件/目录句柄是否全部关闭，再与同目录最小删除行为对比。不能仅延长超时或把系统调用阻塞误报为生产代码死锁。
+- [ ] P1 WAL mixed Append/CompactCheckpoint 与 Staging hard-link publication：分别执行既定专项复现；保留原子 no-replace 发布、WAL 顺序/持久化、路径身份及租约 fencing 契约。
+- [ ] P2 unsafe.Pointer vet：仍按 Windows ABI 指针来源、生命周期及整数地址往返边界分组审查；禁止全局抑制或机械改写。
+
+### 验证边界
+
+- 本轮证据来自用户上传的 Windows / Go 1.26.5 根目录 `debug.log` 与远程 `main` 源码审查。
+- 当前执行环境没有项目工作区，未通过 Bash 执行 Go 测试或 vet；本轮没有修改生产源码或测试代码。
+- CI/Actions 结果不纳入开发判断。
+
+### 下一步定向验证
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+```
+
+```bash
+go test . -run '^TestMutationExecutorRetainsApplyingAfterDefinitiveNoEffectAndRetries$' -count=1 -v -timeout=180s
+```
+
