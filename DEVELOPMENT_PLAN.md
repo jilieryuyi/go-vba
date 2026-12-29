@@ -22468,3 +22468,20 @@ Next focused validation to obtain fresh evidence for the active Race blocker:
 ```bash
 go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
 ```
+
+## 2026-12-30 — Third consecutive vet-only upload; no Race test executed
+
+- [x] Refresh `main` at `4ab3894aba8402ded2b2557fd2171534e858dd39`. Compared with parent `8276dbb669f249d838db0739ddecf0deebb7210f`, only root `debug.log` changed. No source, test, or plan changes are present in the upload commit. Root contains one `debug*.log`: `debug.log`, 19,782 bytes / 217 lines, blob SHA `4f0a72dcfebd405023275aed9aafb81014f20165`.
+- [x] Log records `git checkout .` and `git pull` exit 0; pull fast-forwarded from `3b15fa348` to `8276dbb66`.
+- [x] Only Go command in the log: `go vet ./...`; it exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics.
+- [x] No `go test` invocation, test result markers, or Race report appears. No new evidence of Class Race resolution.
+- [ ] Keep the referenced-Class construction race as an open blocker. The last actual focused 100-iteration Race run remains 98 passes / 2 failures / 7 Race reports.
+- [ ] Implement independent per-construction execution state without changing resource ownership/cleanup semantics or holding a coarse lock over host callbacks. Cover concurrent and nested construction, failure rollback/cleanup retry, and host-callback reentrancy.
+- [ ] Triage the 197 unsafe-pointer diagnostics by ownership, lifetime, and API boundary; do not suppress vet or mechanically rewrite conversions.
+- Validation boundary: inspected remote GitHub metadata and uploaded Windows log only; no local Go command or source modification was performed. CI/Actions were not inspected.
+
+Request fresh focused Race evidence after the code fix:
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+```
