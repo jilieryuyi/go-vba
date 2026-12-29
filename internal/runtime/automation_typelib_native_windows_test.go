@@ -983,10 +983,10 @@ func TestNativeAutomationVariableMapping(t *testing.T) {
 		want typelib.VariableKind
 		value *typelib.AutomationValue
 	}{
-		{"instance", 0, typelib.VariablePerInstance},
-		{"static", 1, typelib.VariableStatic},
-		{"constant", 2, typelib.VariableConstant, &value},
-		{"dispatch", 3, typelib.VariableDispatch},
+		{name: "instance", kind: 0, want: typelib.VariablePerInstance},
+		{name: "static", kind: 1, want: typelib.VariableStatic},
+		{name: "constant", kind: 2, want: typelib.VariableConstant, value: &value},
+		{name: "dispatch", kind: 3, want: typelib.VariableDispatch},
 	}
 	for _, test := range tests {
 		got := nativeAutomationVariable(NativeAutomationVariableMetadata{
