@@ -22418,3 +22418,19 @@ Next user-side Windows / Go 1.26.5 validation command after the source fix is im
 ```bash
 go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
 ```
+
+## 2026-12-30 — Latest uploaded log contains vet only; Class Race status not revalidated
+
+- [x] Refresh remote `main` at `98bda1c3578fa491f45ef0db8776118f27f138bc`. Compared with parent `7fb512db76610c715eb4fbc88dbc4ddf89e929da`, this upload commit changes only root `debug.log`; no source, test, or plan files changed. `debug.log` is the only root-level `debug*.log` file (19,783 bytes; 217 lines; blob SHA `98bb2312be1ce7f043952e2ed3b5a4a57a6b6af4`).
+- [x] Confirm the uploaded log records `git checkout .` and `git pull` both exiting 0; pull fast-forwarded `main` to `7fb512db7`.
+- [x] Inspect all 217 log lines and confirm the only Go command recorded is `go vet ./...`; it exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics. The log contains no `go test` invocation, so this upload provides no new evidence about the focused Class-construction Race test or any other test suite.
+- [ ] Keep the referenced-Class construction race open. The previous uploaded 100-iteration Race run failed intermittently (98 passes, 2 failures, 7 Race reports); this latest log does not rerun it and must not be interpreted as a pass or fix.
+- [ ] After implementation of per-construction execution-state isolation, run the focused 100-iteration Race test and then the interpreter package Race suite. Add coverage for nested construction, constructor rollback/cleanup retry, and host-callback reentrancy.
+- [ ] Continue the 197 unsafe-pointer findings as a separate provenance/lifetime audit; do not suppress diagnostics or mechanically rewrite conversions.
+- Validation boundary: all observations are from the user's uploaded Windows / Go 1.26.5 root `debug.log`. The assistant inspected remote repository metadata and file contents only; it did not execute Go tests or vet locally. No production or test source changes were made in this round. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 command to revalidate the active Race blocker:
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+```
