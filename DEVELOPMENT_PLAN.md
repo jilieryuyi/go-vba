@@ -22362,3 +22362,22 @@ Next user-side Windows / Go 1.26.5 validation command after the race fix is impl
 ```bash
 go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
 ```
+
+
+## 2026-12-30 — Latest Race rerun still fails intermittently
+
+- [x] Refresh `main` at `1d4cf71cd7673a44ec140a57fe29e00720750db7`; root `debug.log` is the only `debug*.log` file (3,913,287 bytes, 81,634 lines). Compared with `7843fe5f830b009e7742fbc0d7b58f9ede7c2c94`, this result-upload commit changes only `debug.log`; no source, test, or plan file changed.
+- [x] User's log records `git checkout .` and `git pull` both exiting 0; the pull is already up to date at the preceding plan commit.
+- [x] Focused command `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s` failed (package 15.958s, exit 1): 98 iterations passed, 2 failed, with 7 `WARNING: DATA RACE` reports. Race stacks again identify shared reads/writes in `newClassInstanceDefinition` at `class_runtime.go:1931, 1932, 1935`, reached via `newReferencedClassInstanceInTarget` at `project_execution.go:532`. The race remains open; the passing iterations do not constitute a fix.
+- [x] `go vet ./...` again exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics. Bare `go vet` exits 0, but is not a substitute for the repository-wide command.
+- [x] The broad `go test ... -count=100 -timeout=60s` log contains many standard-library package failures/timeouts (including `testing/synctest`, `text/template`, `time`, `unique`, and `weak`); do not attribute these to go-vba without a project-specific failure.
+- [ ] Primary blocker remains per-construction isolation of interpreter execution state. Audit all shared state touched by class construction, including `Variables`, `Options`, module/procedure execution state and cleanup bookkeeping. Preserve Context-owned cleanup/resource registration, constructor rollback, nested construction and callback reentrancy. Avoid a coarse lock held across user or host callbacks.
+- [ ] No source/test fix is present in this uploaded commit. After implementing the fix, require the focused 100-iteration Race test and the broader interpreter Race suite; include nested construction, failure rollback and reentrant callback coverage.
+- [ ] Continue the 197 unsafe-pointer vet findings as a separate provenance/safety workstream; do not suppress or mechanically rewrite them.
+- Validation boundary: test and vet evidence above comes from the user's uploaded Windows / Go 1.26.5 `debug.log`. The assistant read the remote log and repository metadata only; it did not run tests or vet locally. No source changes were made in this round. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 validation command after the race fix is implemented:
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+```
