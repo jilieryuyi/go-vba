@@ -1350,7 +1350,6 @@ func reverseVariantSlice(values []Variant) {
 type PendingObjectReferenceCleanup struct {
 	mu       sync.Mutex
 	values   []Variant
-	inFlight int
 	inFlightValues []Variant
 	retrying bool
 	// owners are notified when this handle completes outside an owner's
@@ -1445,7 +1444,6 @@ func (p *PendingObjectReferenceCleanup) Retry() (result error) {
 	}
 	p.retrying = true
 	original := p.values
-	p.inFlight = len(original)
 	p.inFlightValues = original
 	p.values = nil
 	p.mu.Unlock()
@@ -1462,7 +1460,6 @@ func (p *PendingObjectReferenceCleanup) Retry() (result error) {
 			recovered := recover()
 			p.mu.Lock()
 			p.values = append(original, p.values...)
-			p.inFlight = 0
 			p.inFlightValues = nil
 			p.retrying = false
 			p.mu.Unlock()
@@ -1484,7 +1481,6 @@ func (p *PendingObjectReferenceCleanup) Retry() (result error) {
 
 	p.mu.Lock()
 	p.values = append(remaining, p.values...)
-	p.inFlight = 0
 	p.inFlightValues = nil
 	p.retrying = false
 	var owners []*ObjectReferenceOwnerToken
