@@ -22285,3 +22285,19 @@ Next user-side Windows / Go 1.26.5 validation command (Go command only):
 ```bash
 go test ./internal/runtime -run '^TestNativeAutomationMarshaledInterface' -count=1 -v -timeout=240s
 ```
+
+
+## 2026-12-29 — Recheck marshaled-interface validation; broad suite still not run
+
+- [x] Read the latest root `debug.log` (blob SHA `b3e4b2ec4c65f7fb998719e896be0ef26383bbe9`). The user fast-forwarded local `main` from `0775e5857` to `f7f5be145`, confirming the previous plan update was synchronized. Root-level `debug1.log`, `debug2.log`, and `debug3.log` are absent.
+- [x] Confirm the four focused marshaled-interface tests passed again: `TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot`, `TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease`, `TestNativeAutomationMarshaledInterfaceRetainsFailedUnexpectedOutputRelease`, and `TestNativeAutomationMarshaledInterfacePreservesCustomIID`. The runtime package passed in 0.253s and the command exited 0.
+- [ ] The requested complete command `go test ./internal/runtime -run '^TestNativeAutomationMarshaledInterface' -count=1 -v -timeout=240s` is again absent from the log. Do not mark the full marshaled-interface group validated based on the repeated four-test subset.
+- [x] Recount the complete `go vet ./...` output: 197 `possible misuse of unsafe.Pointer` diagnostics (54 production / 143 test-only), exit 1. Bare `go vet` exits 0 but is not equivalent to the repository-wide check.
+- [ ] Run the complete marshaled-interface group next. Once it passes, continue a provenance-first review of production unsafe-pointer diagnostics, distinguishing Go heap pointers from native allocations; do not silence diagnostics mechanically.
+- Validation boundary: all test/vet outcomes are from the uploaded root log. No Go tests or vet were executed by the assistant. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 validation command (Go command only):
+
+```bash
+go test ./internal/runtime -run '^TestNativeAutomationMarshaledInterface' -count=1 -v -timeout=240s
+```
