@@ -1293,17 +1293,20 @@ func TestSetArrayAtRejectsForeignUDTThroughNestedArrayFields(t *testing.T) {
 
 	makeNestedChildren := func(childValue Variant) Variant {
 		innerDefault := UnallocatedArrayWithDefault(child)
-		inner, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, childValue)
+		inner, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, child)
 		if err != nil {
 			t.Fatal(err)
 		}
+		// Populate the nested element directly: this fixture must carry the
+		// foreign declaration all the way to the outer SetArrayAt boundary.
+		inner.array[0] = childValue
 		outer, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, innerDefault)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := outer.SetArrayAt([]int64{0}, inner); err != nil {
-			t.Fatal(err)
-		}
+		// Bypass the inner array's own assignment validation for the same
+		// reason; the outer mutation below is the behavior under test.
+		outer.array[0] = inner
 		return outer
 	}
 

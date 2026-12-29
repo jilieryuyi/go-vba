@@ -1834,7 +1834,7 @@ type secondSnapshotReleaseFailureObject struct {
 
 func (object *secondSnapshotReleaseFailureObject) CloneAutomationObjectReference() (Object, error) {
 	object.clones++
-	clone := &secondSnapshotReleaseFailureObject{failClose: object.clones == 2}
+	clone := &secondSnapshotReleaseFailureObject{failClose: object.clones == 1}
 	object.lastClone = clone
 	return clone, nil
 }
