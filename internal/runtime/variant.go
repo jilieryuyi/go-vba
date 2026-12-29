@@ -295,7 +295,7 @@ func (state *objectReferenceCleanupState) drainPending(allowClosing, allowMutati
 	var result error
 	for i := len(work) - 1; i >= 0; i-- {
 		value := work[i]
-		if err := closeOwnedObjectReferencesForRollback(value); err != nil {
+		if err := CloseOwnedObjectReferences(value); err != nil {
 			remaining = append(remaining, value)
 			result = errors.Join(result, err)
 		}
@@ -1424,7 +1424,7 @@ func (p *PendingObjectReferenceCleanup) Retry() (result error) {
 	remaining := make([]Variant, 0, len(original))
 	for i := len(original) - 1; i >= 0; i-- {
 		value := original[i]
-		if err := closeOwnedObjectReferencesForRollback(value); err != nil {
+		if err := CloseOwnedObjectReferences(value); err != nil {
 			remaining = append(remaining, value)
 			result = errors.Join(result, fmt.Errorf("retry acquired object reference cleanup: %w", err))
 		}
