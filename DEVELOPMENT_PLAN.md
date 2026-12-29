@@ -22034,3 +22034,20 @@ Next user-side Windows / Go 1.26.5 validation command (Go command only):
 ```bash
 go test ./internal/runtime -run '^TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle$' -count=1 -v -timeout=120s
 ```
+
+
+## 2026-12-29 — Validate event-source lifecycle and pin COM output buffers
+
+- [x] Read the latest root `debug.log` (updated by commit `b6b5f8672b81c1aeccddedf6ee7c45c21b4ab24b`). The user-reported uncached `go test ./... -count=1 -timeout=900s` passed for the root package and all ten internal packages (runner exit 0); `go test ./ -count=1 -timeout=900s` also passed (147.071s, runner exit 0).
+- [x] Record the focused Windows / Go 1.26.5 `TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle` pass (runner exit 0). This validates the earlier Invoke-buffer pinning change.
+- [x] Record that `go vet ./...` remains nonzero with the 195 unsafe.Pointer diagnostics (54 production / 141 test-only); bare `go vet` passes but is not an equivalent full-repository check.
+- [x] Inspect the six remaining event-source test diagnostics at `automation_event_sources_windows_test.go:448,455,466,593,600,612`. The fake QueryInterface, FindConnectionPoint, and Advise callbacks dereference Go-owned output buffers passed as uintptr. Their synchronous callback boundary can re-enter Go, so frame liveness alone is insufficient.
+- [x] Fix the underlying production ABI lifetime boundary: pin QueryInterface's IID and result buffers; pin FindConnectionPoint's IID and result buffers; and pin Advise's cookie output buffer for the complete native call and its result handling. Existing KeepAlive and cleanup ownership remain intact.
+- [x] Strengthen both event-source fake-COM setup paths to force `runtime.GC()` immediately before writing QueryInterface, FindConnectionPoint, and Advise outputs. This exercises the pinning guarantee rather than relying only on vet output.
+- [ ] Run the complete event-source subscribe/setup/cleanup focused group on Windows / Go 1.26.5, confirming the forced-GC callbacks and lifecycle cleanup all pass.
+- [ ] Re-run `go vet ./...` and compare the diagnostic count. Do not suppress vet globally; remaining native-pointer conversions still require provenance review, and the test-only audit remains incomplete.
+- Next user-side Windows / Go 1.26.5 validation command (Go command only):
+  ```bash
+go test ./internal/runtime -run '^TestNativeAutomationEventSource' -count=1 -v -timeout=180s
+  ```
+- Validation boundary: all test and vet outcomes above are user-reported from the uploaded log. The new pinning changes are source edits committed to `main`; no Go tests or vet were run by the assistant. CI/Actions were not inspected.
