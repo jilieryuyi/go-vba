@@ -22018,3 +22018,19 @@ Next user-side Windows / Go 1.26.5 validation command (Go command only):
 ```bash
 go test ./internal/runtime -run '^(TestCloseAutomationValueReferencesReleasesNestedDispatchAndUnknown|TestCleanupDecodedAutomationValueRetainsFailedReleaseInScope|TestCleanupDecodedNestedGraphRetriesOnlyFailedCOMRelease)$' -count=1 -v -timeout=120s
 ```
+
+## 2026-12-29 — Pin Go-backed event-source Invoke test buffers
+
+- [x] Continue the Windows test-only `unsafe.Pointer` audit in `internal/runtime/automation_event_sources_windows_test.go`.
+- [x] Identify a concrete ABI lifetime hazard in `TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle`: the test passed stack-local `nullIID`, `callerValue`, `nativeArgument`, and `params` addresses through `uintptr` into a synchronous fake COM Invoke call that re-enters Go. Such conversions do not make the objects escape or prevent stack relocation.
+- [x] Pin all four Go-backed ABI buffers with `runtime.Pinner` for the entire Invoke call, and assign the VARIANTARG ByRef pointer only after pinning. Keep the existing synchronous call and cleanup semantics unchanged.
+- [ ] Run the focused event-source lifecycle regression on Windows / Go 1.26.5 and verify it passes.
+- [ ] Re-run `go vet ./...` to confirm the event-source diagnostics are reduced without suppressing vet checks; continue the remaining test-only pointer-provenance audit.
+- Validation boundary: change committed directly to `main` as `2c6a02b4f73113ac2072ddeead0e01129fc5125a`; no local test or vet command was executed by the assistant.
+- CI/Actions are not inspected or used as a quality signal.
+
+Next user-side Windows / Go 1.26.5 validation command (Go command only):
+
+```bash
+go test ./internal/runtime -run '^TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle$' -count=1 -v -timeout=120s
+```

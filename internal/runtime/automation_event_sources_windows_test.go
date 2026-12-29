@@ -688,8 +688,21 @@ func TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle(t *te
 	var callerValue int32 = 41
 	var nativeArgument nativeVARIANTARGLayout
 	nativeArgument.vt = uint16(AutomationVTI4 | AutomationVTByRef)
+	params := nativeEventDISPPARAMS{ArgCount: 1}
+
+	// The fake COM Invoke call receives uintptr addresses and can re-enter Go
+	// while the caller's stack is active. uintptr conversion alone neither
+	// keeps these objects alive nor prevents stack relocation, so pin every
+	// Go-backed ABI buffer for the complete synchronous call.
+	var argumentPinner goruntime.Pinner
+	argumentPinner.Pin(&nullIID)
+	argumentPinner.Pin(&callerValue)
+	argumentPinner.Pin(&nativeArgument)
+	argumentPinner.Pin(&params)
+	defer argumentPinner.Unpin()
+
 	binary.LittleEndian.PutUint64(nativeArgument.unionBytes()[:8], uint64(uintptr(unsafe.Pointer(&callerValue))))
-	params := nativeEventDISPPARAMS{Args: uintptr(unsafe.Pointer(&nativeArgument)), ArgCount: 1}
+	params.Args = uintptr(unsafe.Pointer(&nativeArgument))
 	if hr := nativeEventInvoke(advisedSink, 17, uintptr(unsafe.Pointer(&nullIID)), 0, 1,
 		uintptr(unsafe.Pointer(&params)), 0, 0, 0); hr != nativeCOMSOK {
 		t.Fatalf("event Invoke HRESULT=%#x; want S_OK", hr)
