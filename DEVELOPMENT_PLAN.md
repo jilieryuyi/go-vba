@@ -1,3 +1,32 @@
+## 2026-12-29 — Reconcile repeated event-source test log
+
+### 最新 debug.log 结果
+
+- [x] 读取根目录 `debug.log`，SHA：`e9bccd161a62a48a9e13040936aa70c1dee4f10e`（约 20 KB）；`debug1.log`、`debug2.log`、`debug3.log` 均不存在。
+- [x] 日志显示工作区从 `45c2eec` fast-forward 到 `1139ed8`，即已同步上一轮的开发计划提交。
+- [x] 本轮实际执行的仍是 `TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle`，通过（测试 0.14s，包 0.683s，exit 0）。
+- [ ] 本轮日志没有执行 `TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup`，也没有执行整个 `^TestNativeAutomationEventSource` 测试组；failed-Advise fixture pinning 仍未得到本地验证。
+- [x] `go vet ./...` 仍 exit 1，日志尾部继续列出 `possible misuse of unsafe.Pointer`；本轮不能据此确认诊断数量变化（输出尾部被截断/没有独立汇总）。
+
+### 本轮结论与下一步
+
+- [x] 重新核对前一轮指定的 failed-Advise 测试名与本轮日志实际命令，确认不是测试通过，而是用户再次运行了生命周期测试。
+- [x] 当前远程 main 顶部另有 `50215f8`（提交信息 `debug test`）；日志所示工作区尚未拉取该提交。该提交不作为测试验证依据。
+- [ ] 请先明确运行 failed-Advise 专项测试；其通过后再运行完整事件源组。不得把相邻生命周期测试的通过结果当作 failed-Advise 路径通过。
+- [ ] 之后再根据完整组的结果继续分批处理 vet 指针诊断；不做机械改写或全局抑制。
+
+### 验证边界
+
+- 上述测试结果来自用户 Windows / Go 1.26.5 的 `debug.log`；本环境只读取远程文件和源码，没有运行 Go 测试。
+- 只允许提交到 `main`；CI/Actions 不纳入判断。
+
+Next user-side command:
+```bash
+go test ./internal/runtime -run '^TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup$' -count=1 -v -timeout=180s
+```
+
+---
+
 ## 2026-12-29 — Verify event-source fixture pinning and reconcile latest log
 
 ### 最新 debug.log 结果
