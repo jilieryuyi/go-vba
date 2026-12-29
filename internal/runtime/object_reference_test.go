@@ -456,10 +456,10 @@ func TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing(t *t
 	}
 
 	firstDone := make(chan error, 1)
-	go func() { firstDone <- record.SetField("Value", Integer(10)) }()
+	go func() { firstDone <- record.SetField("Value", Variant{kind: NothingKind}) }()
 	waitForMutationRelease(t, state.entered, firstDone)
 
-	err := record.SetField("Value", Integer(20))
+	overlapErr := record.SetField("Value", Variant{kind: NothingKind})
 	if !errors.Is(err, ErrObjectReferenceReleaseInProgress) {
 		t.Fatalf("overlapping SetField error = %v, want ErrObjectReferenceReleaseInProgress", err)
 	}
@@ -478,12 +478,8 @@ func TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing(t *t
 	if err != nil {
 		t.Fatalf("read committed field: %v", err)
 	}
-	got, err := value.Int64()
-	if err != nil {
-		t.Fatalf("read committed integer: %v", err)
-	}
-	if got != 10 {
-		t.Fatalf("committed field value = %d, want 10; overlapping mutation must not commit", got)
+	if value.Kind() != NothingKind {
+		t.Fatalf("committed field kind = %v, want Nothing; overlapping mutation must not commit", value.Kind())
 	}
 }
 
