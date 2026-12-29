@@ -460,8 +460,8 @@ func TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing(t *t
 	waitForMutationRelease(t, state.entered, firstDone)
 
 	overlapErr := record.SetField("Value", Variant{kind: NothingKind})
-	if !errors.Is(err, ErrObjectReferenceReleaseInProgress) {
-		t.Fatalf("overlapping SetField error = %v, want ErrObjectReferenceReleaseInProgress", err)
+	if !errors.Is(overlapErr, ErrObjectReferenceReleaseInProgress) {
+		t.Fatalf("overlapping SetField error = %v, want ErrObjectReferenceReleaseInProgress", overlapErr)
 	}
 
 	close(state.release)
