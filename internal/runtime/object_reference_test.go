@@ -2651,8 +2651,8 @@ func TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress(
 	if !panicked {
 		t.Fatal("Retry did not propagate injected second-reference panic")
 	}
-	if count, retrying, complete := pending.Status(); count != 4 || retrying || complete {
-		t.Fatalf("post-panic Status = (%d,%t,%t), want (4,false,false)", count, retrying, complete)
+	if count, retrying, complete := pending.Status(); count != 3 || retrying || complete {
+		t.Fatalf("post-panic Status = (%d,%t,%t), want (3,false,false): one lease closed before the panic", count, retrying, complete)
 	}
 
 	// The fourth lease was released before the third lease panicked. The
@@ -2723,8 +2723,8 @@ func TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress(t *
 	if !panicked {
 		t.Fatal("nested Retry did not propagate injected Release panic")
 	}
-	if count, retrying, complete := pending.Status(); count != 4 || retrying || complete {
-		t.Fatalf("post-panic Status = (%d,%t,%t), want (4,false,false)", count, retrying, complete)
+	if count, retrying, complete := pending.Status(); count != 2 || retrying || complete {
+		t.Fatalf("post-panic Status = (%d,%t,%t), want (2,false,false): two nested leaves closed before the panic", count, retrying, complete)
 	}
 
 	if err := pending.Retry(); err != nil {
@@ -2779,8 +2779,8 @@ func TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress(t *tes
 	if !panicked {
 		t.Fatal("UDT Retry did not propagate injected field Release panic")
 	}
-	if count, retrying, complete := pending.Status(); count != 5 || retrying || complete {
-		t.Fatalf("post-panic Status = (%d,%t,%t), want (5,false,false)", count, retrying, complete)
+	if count, retrying, complete := pending.Status(); count != 2 || retrying || complete {
+		t.Fatalf("post-panic Status = (%d,%t,%t), want (2,false,false): three UDT leaves closed before the panic", count, retrying, complete)
 	}
 	wantAfterPanic := []int{1, 2, 2, 2, 2}
 	for i, want := range wantAfterPanic {
