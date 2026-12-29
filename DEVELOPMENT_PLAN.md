@@ -21710,3 +21710,18 @@ go test ./internal/runtime -run '^TestVariantCleanupDrainRestoresDetachedBatchAf
 go test ./internal/runtime -run '^(TestCloneOwnedObjectReferencesPreservesNestedCompositeOwnership|TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure|TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure|TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray|TestCloneOwnedObjectReferencesRollsBackInReverseAcquisitionOrder|TestCloneOwnedObjectReferencesRetainsUnallocatedArrayDefault|TestCloneOwnedObjectReferencesRollsBackArrayDefaultWhenElementFails|TestCloneOwnedObjectReferencesRejectsNilSuccessfulLease|TestCloneOwnedObjectReferencesRetriesLeaseReturnedWithRetainError|TestArrayReplacementRetriesPendingObjectCleanup|TestUDTFieldReplacementRetriesPendingObjectCleanupOnClose|TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren|TestArrayAssignmentProgressesWhilePendingCleanupKeepsFailing|TestCloneRollbackReleasePanicIsRetainedForRetry|TestCloneOwnedObjectReferencesRetriesPartialCloneReturnedWithError|TestReDimPreserveRetainsFailedRollbackCleanupForRetry|TestReDimPreserveRollbackRetriesOnlyFailedDestinationLeases|TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup|TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback|TestCloneOwnedObjectReferencesAutomationClonePanicRollsBackEarlierLeases|TestCloneOwnedObjectReferencesPartialAutomationCloneErrorRetainsFailedClose|TestCloneOwnedObjectReferencesPartialAutomationCloneClosePanicRemainsRetryable)$' -count=1 -v -timeout=180s
   ```
 - Validation boundary: test results and Git output are user-run results read from root `debug.log`. The assistant inspected remote source and plan files but did not execute Go tests. CI/Actions were not inspected.
+
+
+## 2026-12-29 持续迭代记录：对象引用克隆与回滚专项验证通过
+
+- 分支：`main`。
+- 用户回传的仓库根目录 `debug.log` 已核验；本轮 22 项对象引用克隆、回滚、替换清理专项测试全部通过，`go test ./internal/runtime ...` 结果为 `ok github.com/jilieryuyi/go-vba/internal/runtime 0.183s`，退出码 0。
+- 覆盖范围包括嵌套复合对象所有权、数组元素及默认值克隆失败回滚、逆序释放、租约保留失败/恐慌后的重试、数组与 UDT 字段替换清理、`ReDim Preserve` 回滚，以及 Automation 部分克隆失败后的资源关闭重试。
+- 本轮未发现需要据此修改生产代码的问题；不为制造代码变更而改动已通过的清理逻辑。
+- 下一验证阶段：扩大到整个 `internal/runtime` 包，检查专项用例之外的运行时交互及潜在回归。Windows WAL Writer Lease marker-removal hang 仍作为独立待调查问题，不与本轮对象引用清理结果混为一谈。
+
+下一条测试命令：
+
+```bash
+go test ./internal/runtime -count=1 -timeout=300s
+```
