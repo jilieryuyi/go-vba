@@ -11,12 +11,12 @@ Already up to date.
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray|TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure|TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure)$' -count=1 -v -timeout=180s =====
 === RUN   TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray
---- PASS: TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray (0.02s)
+--- PASS: TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray (0.03s)
 === RUN   TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure
 --- PASS: TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure (0.00s)
 === RUN   TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure
 --- PASS: TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure (0.00s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	3.826s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	1.221s
 
 ===== exit 0 =====
