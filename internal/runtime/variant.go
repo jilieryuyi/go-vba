@@ -1351,6 +1351,7 @@ type PendingObjectReferenceCleanup struct {
 	mu       sync.Mutex
 	values   []Variant
 	inFlight int
+	inFlightValues []Variant
 	retrying bool
 	// owners are notified when this handle completes outside an owner's
 	// retry loop (for example, through an Environment cleanup queue).
@@ -1361,13 +1362,59 @@ type PendingObjectReferenceCleanup struct {
 // require cleanup, whether a Retry pass is active, and whether cleanup is
 // complete. Values being released by an active Retry remain counted as
 // pending until that pass confirms their release.
+// countPendingObjectReferenceLeaves counts distinct, still-open owned object
+// references. A cleanup queue may close a copied Variant tree before the
+// original pending handle is asked to prune itself; the shared close states
+// make that completion observable without retaining duplicate ownership.
+func countPendingObjectReferenceLeaves(values []Variant) int {
+	seen := make(map[*objectReferenceCloseState]struct{})
+	count := 0
+	var visit func(Variant)
+	visit = func(value Variant) {
+		switch value.Kind() {
+		case ObjectKind:
+			if value.objectClose != nil {
+				if _, ok := seen[value.objectClose]; ok {
+					return
+				}
+				seen[value.objectClose] = struct{}{}
+				value.objectClose.mu.Lock()
+				closed := value.objectClose.closed
+				value.objectClose.mu.Unlock()
+				if !closed {
+					count++
+				}
+				return
+			}
+			if value.objectOwned || value.objectLease != nil {
+				count++
+			}
+		case ArrayKind:
+			for _, child := range value.array {
+				visit(child)
+			}
+			if value.arrayDefault != nil {
+				visit(*value.arrayDefault)
+			}
+		case UserDefinedKind:
+			for _, child := range value.fields {
+				visit(child)
+			}
+		}
+	}
+	for _, value := range values {
+		visit(value)
+	}
+	return count
+}
+
 func (p *PendingObjectReferenceCleanup) Status() (pending int, retrying bool, complete bool) {
 	if p == nil {
 		return 0, false, true
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	pending = len(p.values) + p.inFlight
+	pending = countPendingObjectReferenceLeaves(p.values) + countPendingObjectReferenceLeaves(p.inFlightValues)
 	retrying = p.retrying
 	complete = !retrying && pending == 0
 	return pending, retrying, complete
@@ -1399,6 +1446,7 @@ func (p *PendingObjectReferenceCleanup) Retry() (result error) {
 	p.retrying = true
 	original := p.values
 	p.inFlight = len(original)
+	p.inFlightValues = original
 	p.values = nil
 	p.mu.Unlock()
 
@@ -1415,6 +1463,7 @@ func (p *PendingObjectReferenceCleanup) Retry() (result error) {
 			p.mu.Lock()
 			p.values = append(original, p.values...)
 			p.inFlight = 0
+			p.inFlightValues = nil
 			p.retrying = false
 			p.mu.Unlock()
 			panic(recovered)
@@ -1436,6 +1485,7 @@ func (p *PendingObjectReferenceCleanup) Retry() (result error) {
 	p.mu.Lock()
 	p.values = append(remaining, p.values...)
 	p.inFlight = 0
+	p.inFlightValues = nil
 	p.retrying = false
 	var owners []*ObjectReferenceOwnerToken
 	if len(p.values) == 0 {
