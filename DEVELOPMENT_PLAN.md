@@ -21345,3 +21345,12 @@ go test . -run '(?i)(cleanup|dependent|dependency|CloneTokenAfterReentrant)' -co
 - [ ] Re-run a bounded focused group on Windows after `git pull --ff-only`; capture the command's real exit code and complete output in root `debug.log`. If the runner again times out, split the command into smaller package/test-name batches and do not report an unknown result as pass/fail.
 - [ ] Only after the focused group completes, continue isolating the remaining full-suite regressions. Do not combine unrelated runtime semantics into one broad change.
 - Validation boundary: the 20-minute tester timeout and old log contents are user-reported/repository-observed respectively. No Go tests were executed by the assistant. CI/Actions were not inspected.
+
+## 2026-12-29 — Fix reentrant object-reference close deadlock
+
+- [x] Read the latest root `debug.log`. The focused Windows run exited 1: the interpreter exact civil-year endpoint test passed, while the runtime group failed. The reentrant close test deadlocked until its 180-second package timeout; the stack shows `objectReferenceCloseState.close` waiting on its own in-progress release callback.
+- [x] Confirm the close-state contract tests: overlapping low-level close attempts, including reentrant calls, must return `ErrObjectReferenceReleaseInProgress`; failed releases and panics must remain retryable; successful release remains idempotent.
+- [x] Change the low-level close state to fail fast on any in-progress release instead of waiting on a completion channel. This prevents self-deadlock while keeping the existing retry/idempotence state transitions. Higher-level cleanup serialization remains a separate concern and is not silently changed here.
+- [ ] Run the focused close-state tests on Windows. Then run higher-level concurrent cleanup tests to ensure their serialization contract remains satisfied.
+- [ ] Continue the independent ByRef snapshot, VARIANTARG/SAFEARRAY, Decimal fixture, Byte boundary, and Like operand-type failures only after close-state validation.
+- Validation boundary: all test outcomes are user-reported from root `debug.log`; this change was made by source inspection and remote commit. No Go tests were executed by the assistant. CI/Actions were not inspected.
