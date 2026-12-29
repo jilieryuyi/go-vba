@@ -21414,3 +21414,19 @@ git pull --ff-only
 go test ./internal/runtime -run '^(TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestSetArrayAtRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestSetObjectReferenceRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestPendingCleanupCompletionNotifiesEveryRegisteredOwner)$' -count=1 -v -timeout=60s
   ```
 - Validation boundary: the failure is user-reported from the root `debug.log`; the UDT assignment semantics were verified by reading current `SetField` and `coerceDeclaredValue`. The corrected test has been committed, but its result remains pending Windows / Go 1.26.5 execution. No assistant-local Go tests were run. CI/Actions were not inspected.
+
+
+## 2026-12-29 — Validate the corrected mutation regression group
+
+- [x] Read the newest root `debug.log`. It records a successful `git pull --ff-only` and exit 0 for all four focused runtime regressions: UDT field mutation, array element mutation, object-reference slot mutation, and shared pending-cleanup owner notification.
+- [x] Confirm the test output contains an individual PASS line for each selected test and package result `ok github.com/jilieryuyi/go-vba/internal/runtime 2.540s`. This closes the pending validation item for the corrected UDT test fixture and the three related mutation/cleanup regressions.
+- [x] Re-inspect low-level `objectReferenceCloseState.close`: it returns `ErrObjectReferenceReleaseInProgress` on both concurrent and reentrant close attempts, leaves failed releases retryable, restores the in-progress flag after panic, and makes successful close idempotent. Existing focused tests cover each of these transitions, including 12 concurrent contenders.
+- [ ] Run the combined close-state and higher-level cleanup regression group on Windows / Go 1.26.5. Capture actual exit status and ensure all selected tests execute.
+- [ ] If it passes, broaden to the runtime package test suite with a bounded timeout; use the root `debug*.log` to isolate any failures by exact test and package. Do not infer full-suite health from this focused pass.
+- Next user-side Bash validation command:
+  ```bash
+git pull --ff-only
+
+go test ./internal/runtime -run '^(TestObjectReferenceCloseStateRejectsReentrantRelease|TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts|TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError|TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic|TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease|TestSetArrayAtRejectsMutationWhileOwnedArrayIsClosing|TestSetFieldRejectsMutationWhileOwnedUDTIsClosing|TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds|TestSetObjectReferenceRejectsMutationWhileOwnedSlotIsClosing|TestCloseOwnedObjectReferencesRejectsReentrantCloseAndMutation|TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce|TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight)$' -count=1 -v -timeout=120s
+  ```
+- Validation boundary: the four-test pass is user-reported from the current root `debug.log`; the close-state behavior and test coverage were source-inspected. No assistant-local Go tests were run. CI/Actions were not inspected.
