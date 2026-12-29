@@ -6,60 +6,53 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   f73d5e3e8..612b3bb42  main       -> origin/main
-Updating f73d5e3e8..612b3bb42
+   3786fe80c..43dba21de  main       -> origin/main
+Updating 3786fe80c..43dba21de
 Fast-forward
- DEVELOPMENT_PLAN.md | 16 ++++++++++++++++
- 1 file changed, 16 insertions(+)
+ DEVELOPMENT_PLAN.md | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
 
 ===== exit 0 =====
 
-===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestCloneOwnedObjectReferencesPreservesNestedCompositeOwnership|TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure|TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure|TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray|TestCloneOwnedObjectReferencesRollsBackInReverseAcquisitionOrder|TestCloneOwnedObjectReferencesRetainsUnallocatedArrayDefault|TestCloneOwnedObjectReferencesRollsBackArrayDefaultWhenElementFails|TestCloneOwnedObjectReferencesRejectsNilSuccessfulLease|TestCloneOwnedObjectReferencesRetriesLeaseReturnedWithRetainError|TestArrayReplacementRetriesPendingObjectCleanup|TestUDTFieldReplacementRetriesPendingObjectCleanupOnClose|TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren|TestArrayAssignmentProgressesWhilePendingCleanupKeepsFailing|TestCloneRollbackReleasePanicIsRetainedForRetry|TestCloneOwnedObjectReferencesRetriesPartialCloneReturnedWithError|TestReDimPreserveRetainsFailedRollbackCleanupForRetry|TestReDimPreserveRollbackRetriesOnlyFailedDestinationLeases|TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup|TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback|TestCloneOwnedObjectReferencesAutomationClonePanicRollsBackEarlierLeases|TestCloneOwnedObjectReferencesPartialAutomationCloneErrorRetainsFailedClose|TestCloneOwnedObjectReferencesPartialAutomationCloneClosePanicRemainsRetryable)$' -count=1 -v -timeout=180s =====
-=== RUN   TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup
---- PASS: TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback
---- PASS: TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesAutomationClonePanicRollsBackEarlierLeases
---- PASS: TestCloneOwnedObjectReferencesAutomationClonePanicRollsBackEarlierLeases (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesPartialAutomationCloneErrorRetainsFailedClose
---- PASS: TestCloneOwnedObjectReferencesPartialAutomationCloneErrorRetainsFailedClose (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesPartialAutomationCloneClosePanicRemainsRetryable
---- PASS: TestCloneOwnedObjectReferencesPartialAutomationCloneClosePanicRemainsRetryable (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesPreservesNestedCompositeOwnership
---- PASS: TestCloneOwnedObjectReferencesPreservesNestedCompositeOwnership (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure
---- PASS: TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure
---- PASS: TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray
---- PASS: TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesRollsBackInReverseAcquisitionOrder
---- PASS: TestCloneOwnedObjectReferencesRollsBackInReverseAcquisitionOrder (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesRetainsUnallocatedArrayDefault
---- PASS: TestCloneOwnedObjectReferencesRetainsUnallocatedArrayDefault (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesRollsBackArrayDefaultWhenElementFails
---- PASS: TestCloneOwnedObjectReferencesRollsBackArrayDefaultWhenElementFails (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesRejectsNilSuccessfulLease
---- PASS: TestCloneOwnedObjectReferencesRejectsNilSuccessfulLease (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesRetriesLeaseReturnedWithRetainError
---- PASS: TestCloneOwnedObjectReferencesRetriesLeaseReturnedWithRetainError (0.00s)
-=== RUN   TestArrayReplacementRetriesPendingObjectCleanup
---- PASS: TestArrayReplacementRetriesPendingObjectCleanup (0.00s)
-=== RUN   TestUDTFieldReplacementRetriesPendingObjectCleanupOnClose
---- PASS: TestUDTFieldReplacementRetriesPendingObjectCleanupOnClose (0.00s)
-=== RUN   TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren
---- PASS: TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren (0.00s)
-=== RUN   TestArrayAssignmentProgressesWhilePendingCleanupKeepsFailing
---- PASS: TestArrayAssignmentProgressesWhilePendingCleanupKeepsFailing (0.00s)
-=== RUN   TestCloneRollbackReleasePanicIsRetainedForRetry
---- PASS: TestCloneRollbackReleasePanicIsRetainedForRetry (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesRetriesPartialCloneReturnedWithError
---- PASS: TestCloneOwnedObjectReferencesRetriesPartialCloneReturnedWithError (0.00s)
-=== RUN   TestReDimPreserveRetainsFailedRollbackCleanupForRetry
---- PASS: TestReDimPreserveRetainsFailedRollbackCleanupForRetry (0.00s)
-=== RUN   TestReDimPreserveRollbackRetriesOnlyFailedDestinationLeases
---- PASS: TestReDimPreserveRollbackRetriesOnlyFailedDestinationLeases (0.00s)
-PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.183s
+===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -count=1 -timeout=300s =====
+--- FAIL: TestAutomationValueValidatePropagatesOwnedByRefSnapshotReleaseFailure (0.00s)
+    automation_value_test.go:1302: close source cell: snapshot Release failed
+--- FAIL: TestAutomationValueToVariantRetainsNestedByRefRollbackFailure (0.00s)
+    automation_value_test.go:1869: conversion snapshots=1, last snapshot=&{0 <nil> 1 false}; want validation snapshot plus one failed conversion snapshot
+--- FAIL: TestAutomationValueConversionBoundsChangingByRefSnapshots (0.00s)
+    automation_value_test.go:2686: conversion error = <nil>, want depth error for changing ByRef snapshots
+--- FAIL: TestNativeAutomationVariantArgBufferCleansPartialBuild (0.00s)
+    automation_variant_windows_test.go:205: unsupported dispatch value unexpectedly marshalled
+--- FAIL: TestNativeAutomationVariantArgBufferRetriesOnlyFailedClear (0.00s)
+    automation_variant_windows_test.go:267: VariantClear offsets = [48 24 0 24], want [0 24 48 24]
+--- FAIL: TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray (0.00s)
+    automation_variant_windows_test.go:358: unsupported trailing dispatch argument unexpectedly marshalled
+--- FAIL: TestNativeAutomationVariantDecimalUsesOverlayLayout (0.00s)
+    automation_variant_windows_test.go:628: populate VT_DECIMAL: VT_DECIMAL value "-1234567890123456789012345678.9012" exceeds 96-bit magnitude
+--- FAIL: TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure (0.00s)
+    automation_variant_windows_test.go:864: buffer build error=<nil>, want second-slot marshal failure
+--- FAIL: TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure (0.00s)
+    automation_variant_windows_test.go:944: buffer build error=<nil>, want third-slot marshal failure
+--- FAIL: TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow (0.00s)
+    --- FAIL: TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow/Byte_maximum (0.00s)
+        coercion_test.go:416: result = 0, VBA Variant subtype mismatch; want 255
+--- FAIL: TestLikeRejectsMalformedPatternsAndTypes (0.00s)
+    comparison_test.go:213: non-string operands must fail
+--- FAIL: TestCompareValuesErrorAgainstNonErrorIsTypeMismatch (0.00s)
+    comparison_test.go:378: CompareValues(Error, Long) error = <nil>, want ErrTypeMismatch
+    comparison_test.go:378: CompareValues(Long, Error) error = <nil>, want ErrTypeMismatch
+    comparison_test.go:378: CompareValues(Error, Null) error = <nil>, want ErrTypeMismatch
+    comparison_test.go:378: CompareValues(Null, Error) error = <nil>, want ErrTypeMismatch
+--- FAIL: TestDateFromOADateCivilRangeBoundaries (0.00s)
+    date_test.go:164: DateFromOADate(-657435) unexpectedly accepted an out-of-range value
+--- FAIL: TestCloseOwnedObjectReferencesSerializesConcurrentLeafRelease (0.00s)
+    udt_object_cleanup_test.go:67: concurrent close 0: VBA object reference release is already in progress
+--- FAIL: TestSetArrayAtRejectsForeignUDTThroughNestedArrayFields (0.00s)
+    variant_test.go:1305: array element 0: VBA error 13: Type mismatch: type mismatch
+--- FAIL: TestSetFieldReportsCommittedReplacementWhenOldReleaseFails (0.00s)
+    variant_test.go:2316: old field object release failed
+FAIL
+FAIL	github.com/jilieryuyi/go-vba/internal/runtime	2.603s
+FAIL
 
-===== exit 0 =====
+===== exit 1 =====
