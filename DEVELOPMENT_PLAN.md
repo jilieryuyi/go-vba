@@ -21822,3 +21822,24 @@ Next user-side Windows / Go 1.26.5 Bash validation command (Go command only):
 ```bash
 go test ./ -count=1 -timeout=900s
 ```
+
+
+
+## 2026-12-29 — Triage latest Windows full-suite timeout and vet diagnostics
+
+- [x] Read the latest root `debug.log` from remote `main` (blob `ca72bdeeab127d3f4185072812132db91bbc06d4`). The only root-level `debug*.log` file is `debug.log`; `debug1.log`, `debug2.log`, `debug-1.log`, and `debug_1.log` do not exist.
+- [x] Confirm the latest remote `main` commit is `dc084170724b8d2ec2307ce6cfb64cc237c5b431` (`debug test`), following merge commit `452d9940c90eb0c106f5f1b1856c20ed5a8c2946`.
+- [x] Record `go vet ./...` exit 1 and its many Windows `possible misuse of unsafe.Pointer` diagnostics across existing COM/Automation production and test code. These diagnostics require a targeted unsafe-pointer audit; do not silence the analyzer globally or rewrite pointer conversions without checking their lifetime/layout invariants.
+- [x] Inspect `TestWALWriterLeaseMarkerRemovalRejectsReplacedDirectory` at `host_argument_test.go:30242`. The timeout stack is in the test's first `os.Rename(directory, displaced)` call, but the test duration shown is `0s`; the test had only just started when the package alarm fired.
+- [x] Compare with the immediately preceding recorded full-suite run in the parent commit: `go test ./... -count=1 -timeout=900s` printed `ok` for every package, with the root package taking `387.432s`. Therefore the current `go test ./... -timeout=300s` result is consistent with the root package exceeding its 300-second package timeout, not evidence that this specific directory rename itself hangs. The earlier root package runtime also exceeds the previous 300-second limit.
+- [x] Keep the Windows WAL Writer Lease marker-removal scenario on the audit list, but do not change its implementation based solely on a stack captured at the first rename call after the package timeout expired.
+- [ ] Re-run the full Windows suite with a 900-second per-package timeout to verify the latest source state and distinguish genuine test failures from the known insufficient 300-second limit.
+- [ ] Separately audit the `go vet` unsafe.Pointer findings by grouping production and test conversions and verifying COM object/vtable layout, pointer provenance, and backing-storage lifetime. Do not add blanket vet suppressions.
+- [ ] After the longer suite completes, resume the independent WAL Writer Lease marker ownership/removal audit using a focused test only if a reproducible failure remains.
+- Validation boundary: all outcomes above are user-run results read from remote `debug.log`; source/test context and plan were inspected remotely. No local Go tests or vet were executed by the assistant. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 Bash validation command (Go command only):
+
+```bash
+go test ./... -count=1 -timeout=900s
+```
