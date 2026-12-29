@@ -10,24 +10,26 @@ Already up to date.
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -count=1 -timeout=300s =====
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	4.293s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	8.708s
 
 ===== exit 0 =====
 
-===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestAutomationValueValidatePropagatesOwnedByRefSnapshotReleaseFailure|TestAutomationValueToVariantRetainsNestedByRefRollbackFailure|TestAutomationValueConversionBoundsChangingByRefSnapshots|TestCloseOwnedObjectReferencesRejectsConcurrentLeafRelease|TestSetArrayAtRejectsForeignUDTThroughNestedArrayFields|TestSetFieldReportsCommittedReplacementWhenOldReleaseFails)$' -count=1 -v -timeout=180s =====
-=== RUN   TestAutomationValueValidatePropagatesOwnedByRefSnapshotReleaseFailure
---- PASS: TestAutomationValueValidatePropagatesOwnedByRefSnapshotReleaseFailure (0.00s)
-=== RUN   TestAutomationValueToVariantRetainsNestedByRefRollbackFailure
---- PASS: TestAutomationValueToVariantRetainsNestedByRefRollbackFailure (0.00s)
-=== RUN   TestAutomationValueConversionBoundsChangingByRefSnapshots
---- PASS: TestAutomationValueConversionBoundsChangingByRefSnapshots (0.00s)
-=== RUN   TestCloseOwnedObjectReferencesRejectsConcurrentLeafRelease
---- PASS: TestCloseOwnedObjectReferencesRejectsConcurrentLeafRelease (0.00s)
-=== RUN   TestSetArrayAtRejectsForeignUDTThroughNestedArrayFields
---- PASS: TestSetArrayAtRejectsForeignUDTThroughNestedArrayFields (0.00s)
-=== RUN   TestSetFieldReportsCommittedReplacementWhenOldReleaseFails
---- PASS: TestSetFieldReportsCommittedReplacementWhenOldReleaseFails (0.00s)
-PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.527s
+===== C:\Program Files\Git\bin\bash.exe -c go test ./... -count=1 -timeout=900s =====
+ok  	github.com/jilieryuyi/go-vba	234.641s
+ok  	github.com/jilieryuyi/go-vba/internal/ast	0.272s
+--- FAIL: TestVBAFileDateDecoderAcceptsExactCivilYearEndpoints (0.00s)
+    --- FAIL: TestVBAFileDateDecoderAcceptsExactCivilYearEndpoints/year_0100_lower_endpoint (0.00s)
+        vba_binary_codec_test.go:1340: VBA error 6: Overflow: overflow
+FAIL
+FAIL	github.com/jilieryuyi/go-vba/internal/interpreter	4.048s
+ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.462s
+ok  	github.com/jilieryuyi/go-vba/internal/parser	0.411s
+ok  	github.com/jilieryuyi/go-vba/internal/project	0.462s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	4.410s
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.706s
+ok  	github.com/jilieryuyi/go-vba/internal/source	0.481s
+ok  	github.com/jilieryuyi/go-vba/internal/token	0.518s
+ok  	github.com/jilieryuyi/go-vba/internal/typelib	1.015s
+FAIL
 
-===== exit 0 =====
+===== exit 1 =====
