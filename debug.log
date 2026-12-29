@@ -5,7 +5,13 @@ Updated 0 paths from the index
 ===== exit 0 =====
 
 ===== git pull =====
-Already up to date.
+From https://github.com/jilieryuyi/go-vba
+   04213a3a9..3220295e6  main       -> origin/main
+Updating 04213a3a9..3220295e6
+Fast-forward
+ DEVELOPMENT_PLAN.md                       | 15 +++++++++++++++
+ internal/runtime/object_reference_test.go | 20 +++++++++++++++-----
+ 2 files changed, 30 insertions(+), 5 deletions(-)
 
 ===== exit 0 =====
 
@@ -15,26 +21,9 @@ Already up to date.
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestObjectReferenceCloseStateRejectsReentrantRelease|TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts|TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError|TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic|TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease|TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestPendingCleanupCompletionNotifiesEveryRegisteredOwner|TestCloseOwnedObjectReferencesRejectsReentrantCloseAndMutation)$' -count=1 -v -timeout=90s =====
-=== RUN   TestObjectReferenceCloseStateRejectsReentrantRelease
---- PASS: TestObjectReferenceCloseStateRejectsReentrantRelease (0.00s)
-=== RUN   TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts
---- PASS: TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts (0.00s)
-=== RUN   TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError
---- PASS: TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError (0.00s)
-=== RUN   TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic
---- PASS: TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic (0.00s)
-=== RUN   TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease
---- PASS: TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease (0.00s)
-=== RUN   TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing
-    object_reference_test.go:455: timed out waiting for replaced reference Release
---- FAIL: TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing (5.01s)
-=== RUN   TestPendingCleanupCompletionNotifiesEveryRegisteredOwner
-    object_reference_test.go:2151: first shared cleanup retry succeeded; want injected release failure
---- FAIL: TestPendingCleanupCompletionNotifiesEveryRegisteredOwner (0.00s)
-=== RUN   TestCloseOwnedObjectReferencesRejectsReentrantCloseAndMutation
---- PASS: TestCloseOwnedObjectReferencesRejectsReentrantCloseAndMutation (0.00s)
-FAIL
-FAIL	github.com/jilieryuyi/go-vba/internal/runtime	5.800s
+# github.com/jilieryuyi/go-vba/internal/runtime [github.com/jilieryuyi/go-vba/internal/runtime.test]
+internal\runtime\object_reference_test.go:443:17: undefined: firstDone
+FAIL	github.com/jilieryuyi/go-vba/internal/runtime [build failed]
 FAIL
 
 ===== exit 1 =====
