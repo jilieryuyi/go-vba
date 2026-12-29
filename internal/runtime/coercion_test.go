@@ -412,6 +412,12 @@ func TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow(t *testin
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := LetCoerceNumeric(tc.value, tc.target)
 			if err != nil { t.Fatal(err) }
+			if tc.target == ByteKind {
+				if n, err := got.Uint64(); err != nil || n != uint64(tc.want) {
+					t.Fatalf("result = %d, %v; want %d", n, err, tc.want)
+				}
+				return
+			}
 			if n, err := got.Int64(); err != nil || n != tc.want {
 				t.Fatalf("result = %d, %v; want %d", n, err, tc.want)
 			}
