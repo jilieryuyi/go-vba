@@ -409,18 +409,7 @@ func TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullC
 	sourceObject, sourcePointer := newFakeNativeCOMObject(3)
 	containerObject, containerPointer := newFakeNativeCOMObject(5)
 	pointObject, pointPointer := newFakeNativeCOMObject(7)
-	// These fake COM objects are exposed to the implementation only as
-	// uintptr interface addresses. Pin both each inline object cell and its
-	// separately allocated vtable backing array across the forced-GC callbacks.
-	var fixturePinner goruntime.Pinner
-	fixturePinner.Pin(&sourceObject.object[0])
-	fixturePinner.Pin(&sourceObject.vtable[0])
-	fixturePinner.Pin(&containerObject.object[0])
-	fixturePinner.Pin(&containerObject.vtable[0])
-	fixturePinner.Pin(&pointObject.object[0])
-	fixturePinner.Pin(&pointObject.vtable[0])
 	defer func() {
-		fixturePinner.Unpin()
 		goruntime.KeepAlive(sourceObject)
 		goruntime.KeepAlive(containerObject)
 		goruntime.KeepAlive(pointObject)
@@ -568,7 +557,18 @@ func TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle(t *te
 	sourceObject, sourcePointer := newFakeNativeCOMObject(3)
 	containerObject, containerPointer := newFakeNativeCOMObject(5)
 	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	// These fake COM objects cross the test seam as uintptr interface
+	// addresses. Pin both their inline IUnknown cells and their separately
+	// allocated vtable backing arrays while callbacks force garbage collection.
+	var fixturePinner goruntime.Pinner
+	fixturePinner.Pin(&sourceObject.object[0])
+	fixturePinner.Pin(&sourceObject.vtable[0])
+	fixturePinner.Pin(&containerObject.object[0])
+	fixturePinner.Pin(&containerObject.vtable[0])
+	fixturePinner.Pin(&pointObject.object[0])
+	fixturePinner.Pin(&pointObject.vtable[0])
 	defer func() {
+		fixturePinner.Unpin()
 		goruntime.KeepAlive(sourceObject)
 		goruntime.KeepAlive(containerObject)
 		goruntime.KeepAlive(pointObject)
