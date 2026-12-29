@@ -21445,3 +21445,21 @@ git pull --ff-only
 go test ./internal/runtime -run '^(TestObjectReferenceCloseStateRejectsReentrantRelease|TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts|TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError|TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic|TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease|TestSetArrayAtRejectsMutationWhileOwnedArrayIsClosing|TestSetFieldRejectsMutationWhileOwnedUDTIsClosing|TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds|TestSetObjectReferenceRejectsMutationWhileOwnedSlotIsClosing|TestCloseOwnedObjectReferencesRejectsReentrantCloseAndMutation|TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce|TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight)$' -count=1 -v -timeout=120s
   ```
 - Validation boundary: the four-test pass and log contents are user-reported/repository-recorded; the latest commit and file inventory are repository-observed. The 12-test batch remains unverified. No Go tests were executed in the assistant environment. CI/Actions were not inspected.
+
+
+## 2026-12-29 — Correct the UDT close-race regression fixture
+
+- [x] Read the latest root `debug.log` for commit `d0c14c52c4aca3379eca8f33334d0e0223c4222e`. The 12-test object-reference Close/cleanup batch ran 11 tests successfully and exited 1 because `TestSetFieldRejectsMutationWhileOwnedUDTIsClosing` received VBA Type mismatch instead of `ErrObjectReferenceReleaseInProgress`.
+- [x] Trace the failure to the test input, not the mutation gate: the UDT field is object-typed (initialized with an object reference), but the racing `SetField` attempted to assign `Integer(42)`. `SetField` correctly validates/coerces the declared field type before entering the mutation gate, so the invalid scalar never reaches the in-progress-close check. The adjacent array test is intentionally a Variant array and accepts a scalar; the broader UDT close/assignment test already uses `Nothing()` for a valid object-field replacement.
+- [x] Correct only the UDT race fixture to assign `Nothing()`, preserving the intended assertion that a valid object-field mutation is rejected while Close is active. No production behavior was changed.
+- [ ] Re-run the isolated UDT close-race test first. If it passes, rerun the complete 12-test Close/cleanup batch; only then widen to the runtime package.
+- Next user-side Bash validation command:
+  ```bash
+git pull --ff-only
+
+go test ./internal/runtime -run '^TestSetFieldRejectsMutationWhileOwnedUDTIsClosing$' -count=1 -v -timeout=60s
+rc=$?
+printf 'GO_TEST_EXIT_CODE=%s\\n' "$rc"
+exit "$rc"
+  ```
+- Validation boundary: the 11-pass/1-fail result is user-reported and recorded in the current root `debug.log`; the fixture diagnosis is based on the current `SetField` implementation and neighboring tests. The fixture correction is committed remotely but remains unvalidated on Windows / Go 1.26.5. No Go tests were run in the assistant environment. CI/Actions were not inspected.
