@@ -22605,3 +22605,30 @@ Focused Class Race gate:
 ```bash
 go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
 ```
+
+## 2026-12-30 — WAL crash-helper wait timeout; focused helper test passes, Class Race worsens
+
+- [x] Refresh remote `main` at `204356965038cf2ef0c8bb3f098a12e8abe221a9` (parent `eb5e48f3e51f8b2335c93bc4a61bacd91d6978fa`). The upload commit changes only root `debug.log` (203 additions, 172 deletions); no source, test, or plan file changed. Root contains one debug log, `debug.log`, 50,830 bytes / 735 lines, blob SHA `a205b7f90dbe3f0b0e48fcef832f340f0094606a`.
+- [x] Log records `git checkout .` and `git pull` exit 0; pull fast-forwards from `eac16bcad` to `eb5e48f3e`.
+- [x] `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, unchanged from recent runs.
+- [x] Full root `go test -timeout=60s` exits 1 after 60.250s at `TestWALWriterLeaseCrashRequiresVerifiedStaleCleanup`. Unlike the previous run, the timeout stack is the parent test blocked in Windows `os/exec.(*Cmd).Run` / `os.(*Process).Wait` / `syscall.WaitForSingleObject`, at `host_argument_test.go:30037`. It is waiting for the child helper process; this stack does not show whether the child is stalled during process startup or inside `OpenHostArgumentTransactionRegistryWAL`. The helper branch opens the WAL and then deliberately calls `os.Exit(73)`; the parent expects exit 73 before stale-marker verification and cleanup. Do not attribute this run to the prior `os.Stat/GetFileAttributesEx` release stack without new evidence.
+- [x] Focused `go test . -run '^TestWALWriterLeaseCrashRequiresVerifiedStaleCleanup$' -count=1 -v -timeout=180s` passes (0.38s; package 0.607s). Thus the helper scenario succeeds in isolation but hangs when reached in the full root suite; investigate test-order/process-inheritance/environment interactions and distinguish child startup from child WAL-open progress.
+- [x] Focused Class Race command still exits 1, now 96 PASS / 4 FAIL across 100 iterations, with 7 `WARNING: DATA RACE` reports. Reports again identify concurrent reads/writes and deferred restores of shared fields in `(*EvaluationContext).newClassInstanceDefinition` at `class_runtime.go:1931-1935`, reached through `newReferencedClassInstanceInTarget`. This is a confirmed shared-state race, not a flaky assertion to suppress.
+- [ ] P1 WAL crash-helper timeout: instrument or otherwise observe child process lifecycle without weakening the test's crash semantics. Determine whether the child starts, reaches WAL open, acquires/creates its lease, and reaches the deliberate exit 73. Preserve exact exit-code validation, stale marker ownership/evidence, directory identity checks, and cleanup retry. Compare isolated and full-suite execution; avoid increasing timeout as a substitute for diagnosis.
+- [ ] P1 Class-construction Race: isolate per-construction execution state instead of swapping shared `EvaluationContext.Variables/Options`; preserve resource registration/cleanup ownership, nested construction, failure rollback/retry, and Host callback reentrancy. Do not hold a coarse lock across callbacks. Require 100/100 focused Race passes with zero Race warnings, then run the interpreter package Race suite.
+- [ ] Staging concurrent-identical-Save and WAL writer-lease crash test each passed in their focused isolated runs, but their full-suite behavior remains unstable; retain both regressions and re-run them after shared lease/process lifecycle changes.
+- [ ] Continue triaging all 197 unsafe-pointer vet findings by provenance, lifetime, and API boundary; no suppressions or mechanical rewrites.
+- [ ] Keep earlier distinct timeout signatures in history: WAL checkpoint JSON scanner stall, staging Save final release through Windows `os.SameFile/CloseHandle`, and WAL lease final cleanup through `os.Stat/GetFileAttributesEx`. The current parent-process `WaitForSingleObject` stack is a new signature and must be diagnosed separately.
+- Validation boundary: evidence is from the user's uploaded Windows / Go 1.26.5 `debug.log` and remote GitHub source inspection. No local Go tests/vet were run and no production/test source was modified in this environment. CI/Actions were not inspected.
+
+Next focused diagnostic:
+
+```bash
+go test . -run '^TestWALWriterLeaseCrashRequiresVerifiedStaleCleanup$' -count=1 -v -timeout=180s
+```
+
+Focused Class Race gate:
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+```
