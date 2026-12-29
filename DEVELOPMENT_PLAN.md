@@ -22000,3 +22000,21 @@ Next user-side Windows / Go 1.26.5 validation command (Go command only):
 ```bash
 go test ./internal/runtime -run '^TestNativeAutomationDispatchFixturesRetainObjectsWithoutExplicitState$' -count=1 -v -timeout=120s
 ```
+
+
+## 2026-12-29 — Validate fixture GC-root correction; audit Connection Point and Invoke test fixtures
+
+- [x] Refresh remote `main` and read the latest root `debug.log`: blob SHA `b49c514beb14bcec9d35016cfe2061685175e494`, 21,455 bytes. The uploaded log records `go test ./... -count=1 -timeout=900s` passing the root package and all ten internal packages (runner `exit 0`), plus `go test ./ -count=1 -timeout=900s` passing (132.581s, runner `exit 0`).
+- [x] The same log contains the targeted `TestNativeAutomationDispatchFixturesRetainObjectsWithoutExplicitState` run. Both IDispatch and IUnknown subtests passed after explicit `runtime.GC()`; package result `ok github.com/jilieryuyi/go-vba/internal/runtime 0.145s`, runner `exit 0`.
+- [x] `go vet ./...` still exits 1 with 195 `possible misuse of unsafe.Pointer` diagnostics in this pre-latest-change log. A separate bare `go vet` exits 0 and is not a substitute for `go vet ./...`. The latest fixture fixes have not yet been included in a new vet run.
+- [x] Audit `internal/runtime/automation_connection_point_windows_test.go` shared `fakeNativeCOMObject` fixture and all its construction sites. The fixture stores the vtable backing slice and object storage in a Go struct; every test retains the returned fixture owner through `defer runtime.KeepAlive(...)` (including all three objects in multi-object tests). No missing GC root was established in this file; no change was needed.
+- [x] Continue the Invoke test audit in `internal/runtime/automation_invoke_windows_test.go`. Found three Go-backed fake COM object groups whose interface addresses were retained only as `uintptr` while their fixture arrays were no longer otherwise referenced: nested dispatch/unknown release, failed dispatch Release retry, and nested mixed COM release retry. Added deferred `runtime.KeepAlive` calls for each object's vtable and object storage, and imported `runtime`. This preserves fixture memory through cleanup, including deferred scope retries.
+- [ ] Run targeted regression coverage for the three Invoke fixture lifetime paths; this change has been committed but has not yet been executed by the assistant or validated by the user.
+- [ ] Continue auditing remaining test-only unsafe.Pointer diagnostics in event-source, event-sink, marshaled-interface, and native reference retry fixtures. Keep native allocations distinct from Go-backed test fixtures and avoid blanket vet suppression.
+- Validation boundary: source and uploaded logs were inspected from remote `main`; the assistant did not execute Go tests or vet locally. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 validation command (Go command only):
+
+```bash
+go test ./internal/runtime -run '^(TestCloseAutomationValueReferencesReleasesNestedDispatchAndUnknown|TestCleanupDecodedAutomationValueRetainsFailedReleaseInScope|TestCleanupDecodedNestedGraphRetriesOnlyFailedCOMRelease)$' -count=1 -v -timeout=120s
+```
