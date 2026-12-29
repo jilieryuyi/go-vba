@@ -22120,3 +22120,19 @@ go test ./internal/runtime -run '^TestNativeAutomationEventSource' -count=1 -v -
 go test ./internal/runtime -run '^TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle$' -count=1 -v -timeout=180s
   ```
 - Validation boundary: test results above came from the user-uploaded log. The fixture pinning correction is committed but has not yet been executed by the assistant or validated by the user. CI/Actions were not inspected.
+
+
+## 2026-12-29 — Recheck event-source lifecycle log; retain broader group as next gate
+
+- [x] Refresh remote `main`; latest log-upload commit is `7a99be8e05cf68db5eb6eb776e9846d75b01505b` (`debug test`). The root `debug.log` blob SHA is `f0b2dfab9446b19d4b964d83b33bd87c05c82d2c`. Root-level `debug1.log`, `debug2.log`, and `debug3.log` are absent; `debug.log` is the only available matching log.
+- [x] Read the complete current `debug.log`. The user synced `main` from `37e5afdba` to `3742fc9ef`, then ran `TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle`; it passed (package result `ok github.com/jilieryuyi/go-vba/internal/runtime 0.600s`, runner `exit 0`). This confirms the earlier forced-GC lifecycle failure is no longer reproduced in this focused test.
+- [x] `go vet ./...` still exits 1. The current log contains 195 `possible misuse of unsafe.Pointer` diagnostics (54 production and 141 test-only); the focused lifecycle pass does not clear these findings. No broad test-group result is present in this log, so do not mark the entire event-source group as validated.
+- [ ] Run the full event-source test group next, including setup, subscription, callback, and cleanup paths. If it passes, continue the remaining test-only pointer-provenance audit; if it fails, diagnose the exact failing lifecycle before expanding scope.
+- [ ] Re-run `go vet ./...` after concrete pointer-lifetime fixes and compare the complete diagnostic set. Do not globally suppress vet diagnostics.
+- Validation boundary: source and uploaded test/vet output were inspected from remote `main`; the assistant did not execute Go tests or vet locally. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 validation command (Go command only):
+
+```bash
+go test ./internal/runtime -run '^TestNativeAutomationEventSource' -count=1 -v -timeout=240s
+```
