@@ -22212,3 +22212,25 @@ Next user-side Windows / Go 1.26.5 validation command (Go command only):
 ```bash
 go test ./internal/runtime -run '^TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup$' -count=1 -v -timeout=180s
 ```
+
+
+## 2026-12-29 — Validate event-source suite; pin marshaled-interface callback buffers
+
+- [x] Refresh the root `debug.log` (blob SHA `c6c62143d827f81f93689d2f86c64b565af6935b`). It is the current uploaded test log; root-level `debug1.log`, `debug2.log`, and `debug3.log` were checked and are absent/unavailable.
+- [x] Confirm the user pulled `main` through plan commit `3eb4bf6977cb8e979728165141ffc36e613e0fa3`.
+- [x] Record the failed-Advise rollback test pass: `TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup` passed (package 0.458s; runner exit 0).
+- [x] Record the complete `^TestNativeAutomationEventSource` group pass (package 1.811s; runner exit 0). The focused event-source validation gate is now green.
+- [x] Recount the complete `go vet ./...` diagnostics in this log: 195 `possible misuse of unsafe.Pointer` findings (54 production and 141 test-only); command exit 1. Bare `go vet` separately exits 0 and is not equivalent.
+- [x] Continue the test-only provenance audit in the marshaled-interface path. Found that `marshalNativeAutomationPointer` and `consumeNativeAutomationMarshaledInterface` passed Go-owned GUID and output buffers to injectable COM callbacks as `uintptr`, while only using `runtime.KeepAlive`. A callback can re-enter Go and force GC before dereferencing/writing those buffers.
+- [x] Allocate the GUID and stream/result output cells as heap objects and pin them with `runtime.Pinner` for the full COM callback and result-processing window. Keep explicit `runtime.KeepAlive` calls and existing cleanup ordering.
+- [x] Pin both the fake COM object cell and its separately allocated vtable in `newMarshaledTestCOMPointer`; unpin at fixture teardown.
+- [x] Extend the STA-to-MTA marshaling regression to force `runtime.GC()` inside both mocked marshal and unmarshal callbacks before they inspect the GUID and write the output cells.
+- [ ] Run the focused marshaled-interface callback-buffer regressions on Windows / Go 1.26.5, then inspect the new log before expanding the test group.
+- [ ] Continue the remaining test-only pointer provenance review in event-sink, marshaled-interface, and native-reference retry tests. Re-run `go vet ./...` after concrete fixes; do not suppress diagnostics globally.
+- Validation boundary: the test/vet results above are from the user-uploaded remote `debug.log`. The source edits are committed directly to `main`; the assistant did not execute Go tests or vet locally. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 validation command (Go command only):
+
+```bash
+go test ./internal/runtime -run '^(TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot|TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease|TestNativeAutomationMarshaledInterfaceRetainsFailedUnexpectedOutputRelease|TestNativeAutomationMarshaledInterfacePreservesCustomIID)$' -count=1 -v -timeout=180s
+```
