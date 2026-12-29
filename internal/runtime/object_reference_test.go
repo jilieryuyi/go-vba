@@ -439,7 +439,12 @@ func waitForMutationRelease(t *testing.T, entered <-chan struct{}) {
 	select {
 	case <-entered:
 	case <-time.After(5 * time.Second):
-		t.Fatal("timed out waiting for replaced reference Release")
+		select {
+		case err := <-firstDone:
+			t.Fatalf("first SetField returned before replaced reference Release began: %v", err)
+		default:
+			t.Fatal("timed out waiting for replaced reference Release; first SetField is still blocked")
+		}
 	}
 }
 
@@ -2117,7 +2122,7 @@ func TestObjectReferenceOwnerDoneDrainsWhenHandedOffCleanupRetriesExternally(t *
 
 
 func TestPendingCleanupCompletionNotifiesEveryRegisteredOwner(t *testing.T) {
-	partial := &panicPartialAutomationCloneResult{failFirst: true}
+	partial := &panicPartialAutomationCloneResult{failuresRemaining: 2}
 	firstOwner := NewObjectReferenceOwnerToken()
 	_, cloneErr := CloneOwnedObjectReferencesFor(
 		ObjectValue(&panicPartialAutomationCloneObject{clone: partial}),
@@ -2959,15 +2964,20 @@ func (o *panicPartialAutomationCloneObject) CloneAutomationObjectReference() (Ob
 }
 
 type panicPartialAutomationCloneResult struct {
-	closeCalls  int
-	failFirst   bool
-	panicFirst  bool
+	closeCalls       int
+	failFirst        bool
+	failuresRemaining int
+	panicFirst       bool
 }
 
 func (o *panicPartialAutomationCloneResult) Close() error {
 	o.closeCalls++
 	if o.closeCalls == 1 && o.panicFirst {
 		panic("injected partial Automation clone Close panic")
+	}
+	if o.failuresRemaining > 0 {
+		o.failuresRemaining--
+		return errors.New("injected partial Automation clone Close failure")
 	}
 	if o.closeCalls == 1 && o.failFirst {
 		return errors.New("injected partial Automation clone Close failure")

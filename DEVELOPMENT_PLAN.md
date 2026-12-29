@@ -21354,3 +21354,18 @@ go test . -run '(?i)(cleanup|dependent|dependency|CloneTokenAfterReentrant)' -co
 - [ ] Run the focused close-state tests on Windows. Then run higher-level concurrent cleanup tests to ensure their serialization contract remains satisfied.
 - [ ] Continue the independent ByRef snapshot, VARIANTARG/SAFEARRAY, Decimal fixture, Byte boundary, and Like operand-type failures only after close-state validation.
 - Validation boundary: all test outcomes are user-reported from root `debug.log`; this change was made by source inspection and remote commit. No Go tests were executed by the assistant. CI/Actions were not inspected.
+
+
+## 2026-12-29 — Diagnose remaining object-reference mutation and shared-retry regressions
+
+- [x] Read the newest root `debug.log` for commit `fff91fc93abb95bd9187d07762d3e48724fd5b69`. Five low-level close-state tests and the higher-level reentrant-close test passed; the UDT concurrent mutation test and shared pending-cleanup notification test failed.
+- [x] Confirm the shared-cleanup test's fixture only failed its first underlying Close call. That first call occurs during clone rollback, before the test's explicit first `pending.Retry()`; consequently the explicit retry correctly succeeded on call two, contradicting the test's expectation. Extend the fixture to inject two failures for this specific scenario, so rollback fails, the first explicit retry fails, and the next retry completes.
+- [x] Improve the UDT mutation test timeout diagnostic to report whether the first SetField returned early with an error or remained blocked, rather than hiding that distinction behind a generic timeout.
+- [ ] Run the two corrected/diagnostic tests on Windows and use the resulting first-SetField error (if any) to isolate the remaining production behavior before changing runtime code.
+- Next user-side Bash validation command:
+  ```bash
+git pull --ff-only
+
+go test ./internal/runtime -run '^(TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestPendingCleanupCompletionNotifiesEveryRegisteredOwner)$' -count=1 -v -timeout=60s
+  ```
+- Validation boundary: failures and prior passing cases are user-reported from root `debug.log`. The fixture/diagnostic changes below are not yet validated; no assistant-local Go tests were run. CI/Actions were not inspected.
