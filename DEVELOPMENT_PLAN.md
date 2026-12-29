@@ -21481,3 +21481,21 @@ printf 'GO_TEST_EXIT_CODE=%s\\n' "$rc"
 exit "$rc"
   ```
 - Validation boundary: the isolated PASS and exit 0 are user-run results recorded in root `debug.log`. The 12-test combined batch and broader runtime package remain pending. No Go tests were run in the assistant environment. CI/Actions were not inspected.
+
+## 2026-12-29 — Pass focused Close/cleanup batch; isolate runtime-package regressions
+
+- [x] Read the latest root `debug.log` at main HEAD `5903112acd8ecd070825aabf97333caba0318a78`. The root contains only `debug.log` among files matching `debug*.log`; no additional debug logs were present.
+- [x] Confirm the corrected 12-test object-reference Close/cleanup regression batch: all 12 selected tests passed, including the UDT close-race test; package result was `ok github.com/jilieryuyi/go-vba/internal/runtime 0.209s`, and the outer command exit was 0.
+- [x] Inspect the subsequent full runtime-package run. `go test ./internal/runtime -count=1 -timeout=600s` failed with numerous independent failures across AutomationValue/ByRef snapshots, native VARIANTARG and SAFEARRAY cleanup, numeric coercion, Like/comparison/date semantics, and object-reference cleanup/rollback/concurrency. The outer command exit was 1. The focused 12-test pass does not establish package-wide correctness.
+- [ ] Do not rerun the entire runtime package yet. First isolate the object-reference cleanup failures recorded in the full-package log, distinguishing panic propagation/batch restoration, nested clone rollback, owner lease completion, and concurrent close serialization. Fix only after the isolated reproductions identify a common implementation defect; otherwise split into smaller failure clusters.
+- [ ] After the object-reference cluster is understood and repaired, rerun the focused 12-test Close/cleanup batch, then the affected object-reference test cluster. Only after those pass should the full runtime package be retried.
+- Next user-side Bash validation command (isolates the object-reference cleanup failures from the package run):
+  ```bash
+git pull --ff-only
+
+go test ./internal/runtime -run '^(TestOwnerTokenRetryPendingCleanupsRestoresBatchAdmissionAfterPanic|TestCloneOwnedObjectReferencesForPropagatesOneOwnerAcrossNestedVariantTree|TestOwnerTokenPrunesCleanupCompletedByEnvironmentQueue|TestObjectReferenceOwnerDoneWaitsForNonOwnerLeaseRollbackCleanup|TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic|TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress|TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress|TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress|TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup|TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback|TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanicNil|TestDetachOwnedObjectReferencesForTransfersNestedLeasesOutOfOwner|TestCloseOwnedObjectReferencesSerializesConcurrentLeafRelease|TestVariantCleanupStateRestoresDetachedBatchAfterReleasePanic|TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure|TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure|TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray|TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren|TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder)$' -count=1 -v -timeout=180s
+rc=$?
+printf 'GO_TEST_EXIT_CODE=%s\n' "$rc"
+exit "$rc"
+```
+- Validation boundary: all test results above are user-run results recorded in `debug.log`. This assistant inspected repository contents and log text but did not execute Go tests. CI/Actions were not inspected.
