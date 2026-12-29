@@ -9,6 +9,58 @@ Already up to date.
 
 ===== exit 0 =====
 
+===== C:\Program Files\Git\bin\bash.exe -c go vet =====
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^TestNativeAutomationEventSource' -count=1 -v -timeout=300s =====
+=== RUN   TestNativeAutomationEventSourceCleanupErrorSerializesConcurrentRetries
+--- PASS: TestNativeAutomationEventSourceCleanupErrorSerializesConcurrentRetries (0.07s)
+=== RUN   TestNativeAutomationEventSourcesDetectsAmbiguousEventNames
+--- PASS: TestNativeAutomationEventSourcesDetectsAmbiguousEventNames (0.00s)
+=== RUN   TestNativeAutomationEventSourcesRoutesUniqueNames
+--- PASS: TestNativeAutomationEventSourcesRoutesUniqueNames (0.00s)
+=== RUN   TestNativeAutomationEventSourcesPrefersSingleDefaultSource
+--- PASS: TestNativeAutomationEventSourcesPrefersSingleDefaultSource (0.00s)
+=== RUN   TestNativeAutomationEventSourcesKeepsAmbiguousWithoutDefault
+--- PASS: TestNativeAutomationEventSourcesKeepsAmbiguousWithoutDefault (0.00s)
+=== RUN   TestNativeAutomationEventSourcesRejectsMultipleDefaultInterfaces
+--- PASS: TestNativeAutomationEventSourcesRejectsMultipleDefaultInterfaces (0.00s)
+=== RUN   TestNativeAutomationEventSourcesRejectsDuplicateInterfaceNamesCaseInsensitively
+--- PASS: TestNativeAutomationEventSourcesRejectsDuplicateInterfaceNamesCaseInsensitively (0.00s)
+=== RUN   TestNativeAutomationEventSourcesRejectsDuplicateInterfaceIIDs
+--- PASS: TestNativeAutomationEventSourcesRejectsDuplicateInterfaceIIDs (0.00s)
+=== RUN   TestNativeAutomationEventSourcesRejectsBlankInterfaceName
+--- PASS: TestNativeAutomationEventSourcesRejectsBlankInterfaceName (0.00s)
+=== RUN   TestNativeAutomationEventSourcesDefaultSelectionIsPerEvent
+--- PASS: TestNativeAutomationEventSourcesDefaultSelectionIsPerEvent (0.00s)
+=== RUN   TestNativeAutomationEventSourceCleanupRetryRequiresApartmentForRetainedOwners
+=== RUN   TestNativeAutomationEventSourceCleanupRetryRequiresApartmentForRetainedOwners/subscription
+=== RUN   TestNativeAutomationEventSourceCleanupRetryRequiresApartmentForRetainedOwners/connection_point
+=== RUN   TestNativeAutomationEventSourceCleanupRetryRequiresApartmentForRetainedOwners/event_sink
+--- PASS: TestNativeAutomationEventSourceCleanupRetryRequiresApartmentForRetainedOwners (0.00s)
+    --- PASS: TestNativeAutomationEventSourceCleanupRetryRequiresApartmentForRetainedOwners/subscription (0.00s)
+    --- PASS: TestNativeAutomationEventSourceCleanupRetryRequiresApartmentForRetainedOwners/connection_point (0.00s)
+    --- PASS: TestNativeAutomationEventSourceCleanupRetryRequiresApartmentForRetainedOwners/event_sink (0.00s)
+=== RUN   TestNativeAutomationEventSourceCleanupRetryWithoutOwnersIsIdempotent
+--- PASS: TestNativeAutomationEventSourceCleanupRetryWithoutOwnersIsIdempotent (0.00s)
+=== RUN   TestNativeAutomationEventSourceCleanupRetryAfterSTAClosureRetainsOwners
+--- PASS: TestNativeAutomationEventSourceCleanupRetryAfterSTAClosureRetainsOwners (0.00s)
+=== RUN   TestNativeAutomationEventSourceCleanupRetryIsAtomicAgainstSTAClosure
+--- PASS: TestNativeAutomationEventSourceCleanupRetryIsAtomicAgainstSTAClosure (0.01s)
+=== RUN   TestNativeAutomationEventSourceRecoversCookieFromJoinedAdviseError
+--- PASS: TestNativeAutomationEventSourceRecoversCookieFromJoinedAdviseError (0.00s)
+=== RUN   TestNativeAutomationEventSourceCleanupRetryRetainsFailedAdviseCookie
+--- PASS: TestNativeAutomationEventSourceCleanupRetryRetainsFailedAdviseCookie (0.00s)
+=== RUN   TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup
+--- PASS: TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup (0.01s)
+=== RUN   TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle
+--- PASS: TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle (0.01s)
+PASS
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.768s
+
+===== exit 0 =====
+
 ===== C:\Program Files\Git\bin\bash.exe -c go vet ./... =====
 internal\runtime\automation_bstr_windows.go:90:36: possible misuse of unsafe.Pointer
 internal\runtime\automation_byref_windows.go:148:101: possible misuse of unsafe.Pointer
@@ -210,50 +262,22 @@ internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misus
 
 ===== exit 1 =====
 
-===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^TestNativeAutomationEventSource' -count=1 -v -timeout=300s =====
-=== RUN   TestNativeAutomationEventSourceCleanupErrorSerializesConcurrentRetries
---- PASS: TestNativeAutomationEventSourceCleanupErrorSerializesConcurrentRetries (0.11s)
-=== RUN   TestNativeAutomationEventSourcesDetectsAmbiguousEventNames
---- PASS: TestNativeAutomationEventSourcesDetectsAmbiguousEventNames (0.00s)
-=== RUN   TestNativeAutomationEventSourcesRoutesUniqueNames
---- PASS: TestNativeAutomationEventSourcesRoutesUniqueNames (0.00s)
-=== RUN   TestNativeAutomationEventSourcesPrefersSingleDefaultSource
---- PASS: TestNativeAutomationEventSourcesPrefersSingleDefaultSource (0.00s)
-=== RUN   TestNativeAutomationEventSourcesKeepsAmbiguousWithoutDefault
---- PASS: TestNativeAutomationEventSourcesKeepsAmbiguousWithoutDefault (0.00s)
-=== RUN   TestNativeAutomationEventSourcesRejectsMultipleDefaultInterfaces
---- PASS: TestNativeAutomationEventSourcesRejectsMultipleDefaultInterfaces (0.00s)
-=== RUN   TestNativeAutomationEventSourcesRejectsDuplicateInterfaceNamesCaseInsensitively
---- PASS: TestNativeAutomationEventSourcesRejectsDuplicateInterfaceNamesCaseInsensitively (0.00s)
-=== RUN   TestNativeAutomationEventSourcesRejectsDuplicateInterfaceIIDs
---- PASS: TestNativeAutomationEventSourcesRejectsDuplicateInterfaceIIDs (0.00s)
-=== RUN   TestNativeAutomationEventSourcesRejectsBlankInterfaceName
---- PASS: TestNativeAutomationEventSourcesRejectsBlankInterfaceName (0.00s)
-=== RUN   TestNativeAutomationEventSourcesDefaultSelectionIsPerEvent
---- PASS: TestNativeAutomationEventSourcesDefaultSelectionIsPerEvent (0.00s)
-=== RUN   TestNativeAutomationEventSourceCleanupRetryRequiresApartmentForRetainedOwners
-=== RUN   TestNativeAutomationEventSourceCleanupRetryRequiresApartmentForRetainedOwners/subscription
-=== RUN   TestNativeAutomationEventSourceCleanupRetryRequiresApartmentForRetainedOwners/connection_point
-=== RUN   TestNativeAutomationEventSourceCleanupRetryRequiresApartmentForRetainedOwners/event_sink
---- PASS: TestNativeAutomationEventSourceCleanupRetryRequiresApartmentForRetainedOwners (0.00s)
-    --- PASS: TestNativeAutomationEventSourceCleanupRetryRequiresApartmentForRetainedOwners/subscription (0.00s)
-    --- PASS: TestNativeAutomationEventSourceCleanupRetryRequiresApartmentForRetainedOwners/connection_point (0.00s)
-    --- PASS: TestNativeAutomationEventSourceCleanupRetryRequiresApartmentForRetainedOwners/event_sink (0.00s)
-=== RUN   TestNativeAutomationEventSourceCleanupRetryWithoutOwnersIsIdempotent
---- PASS: TestNativeAutomationEventSourceCleanupRetryWithoutOwnersIsIdempotent (0.00s)
-=== RUN   TestNativeAutomationEventSourceCleanupRetryAfterSTAClosureRetainsOwners
---- PASS: TestNativeAutomationEventSourceCleanupRetryAfterSTAClosureRetainsOwners (0.00s)
-=== RUN   TestNativeAutomationEventSourceCleanupRetryIsAtomicAgainstSTAClosure
---- PASS: TestNativeAutomationEventSourceCleanupRetryIsAtomicAgainstSTAClosure (0.00s)
-=== RUN   TestNativeAutomationEventSourceRecoversCookieFromJoinedAdviseError
---- PASS: TestNativeAutomationEventSourceRecoversCookieFromJoinedAdviseError (0.00s)
-=== RUN   TestNativeAutomationEventSourceCleanupRetryRetainsFailedAdviseCookie
---- PASS: TestNativeAutomationEventSourceCleanupRetryRetainsFailedAdviseCookie (0.00s)
-=== RUN   TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup
---- PASS: TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup (0.01s)
-=== RUN   TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle
---- PASS: TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle (0.01s)
+===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^TestNativeAutomationMarshaledInterface' -count=1 -v -timeout=240s =====
+=== RUN   TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot
+--- PASS: TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot (0.11s)
+=== RUN   TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease
+--- PASS: TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease (0.00s)
+=== RUN   TestNativeAutomationMarshaledInterfaceRetainsFailedUnexpectedOutputRelease
+--- PASS: TestNativeAutomationMarshaledInterfaceRetainsFailedUnexpectedOutputRelease (0.00s)
+=== RUN   TestNativeAutomationMarshaledInterfaceCloseIsIdempotent
+--- PASS: TestNativeAutomationMarshaledInterfaceCloseIsIdempotent (0.00s)
+=== RUN   TestNativeAutomationMarshaledInterfacePreservesCustomIID
+--- PASS: TestNativeAutomationMarshaledInterfacePreservesCustomIID (0.00s)
+=== RUN   TestNativeAutomationMarshaledInterfaceCloseRetriesReleaseMarshalData
+--- PASS: TestNativeAutomationMarshaledInterfaceCloseRetriesReleaseMarshalData (0.00s)
+=== RUN   TestNativeAutomationMarshaledInterfaceCloseDoesNotRepeatMarshalDataRelease
+--- PASS: TestNativeAutomationMarshaledInterfaceCloseDoesNotRepeatMarshalDataRelease (0.00s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.958s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.649s
 
 ===== exit 0 =====
