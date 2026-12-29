@@ -3277,6 +3277,7 @@ func TestDetachOwnedObjectReferencesForTransfersNestedLeasesOutOfOwner(t *testin
 	secondState := &ownerTokenTestState{}
 	first := &ownerTokenTestOwner{state: firstState}
 	second := &ownerTokenTestOwner{state: secondState}
+	firstState.fail = true
 	token := NewObjectReferenceOwnerToken()
 	value := Array([]Variant{
 		ObjectValue(first),
