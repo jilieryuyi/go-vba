@@ -22884,3 +22884,26 @@ go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronize
 
 - Root branch listing still includes `main` and `test/gosub-three-level-loop-boundaries`; only `main` is allowed. Available connector actions do not expose branch deletion, so no deletion was attempted.
 - No local Bash checkout is available to this assistant; no Go command was executed here and no source/test fix is claimed. CI/Actions remain excluded.
+
+
+## 2026-12-30 — Recheck latest Class-construction Race log
+
+### Root debug log evidence
+
+- [x] Re-enumerated repository root: `debug.log` remains the only `debug*.log` file; latest blob SHA `ddfb568c3bed0235cedbaa41ea2f2d06207cb668`, 46,926 bytes / 658 lines.
+- [x] Log records `git checkout .` and `git pull` exit 0. Pull advances local main from `26ff6f21f` to the already recorded plan-only commit `f6f437cf6`; no production/test source update is present.
+- [x] `go test ./... -timeout=300s` exits 0, but all 11 packages are `(cached)`; it is not fresh validation.
+- [x] Bare `go vet` exits 0. `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics.
+- [x] Focused Race command `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s` exits 1: 99 iterations PASS, 1 iteration FAIL, and 6 `WARNING: DATA RACE` reports. The race remains in `newClassInstanceDefinition` at `class_runtime.go:1931-1935` while it reads/swaps/restores shared `EvaluationContext.Variables/Options`.
+
+### Source recheck
+
+- [x] Re-read `class_runtime.go`, `context.go`, and `class_runtime_test.go`: production constructor swap is unchanged; `EvaluationContext.Variables` and `Options` remain ordinary mutable fields; no scoped evaluation-state frame or additional concurrent/reentrant regression tests have landed.
+- [ ] P1 Class Race remains open. 99/100 is a failure; do not mark the test fixed or passing.
+- [ ] Next implementation must isolate per-invocation evaluation state coherently across construction and bound member invocation, preserve callback reentrancy and resource ownership, and add focused regression tests. Do not substitute a coarse lock across Host/VBA callbacks.
+
+### Constraints / next action
+
+- [x] Branch listing still contains `main` and `test/gosub-three-level-loop-boundaries`. The available GitHub connector exposes no branch deletion action; no deletion is claimed.
+- [x] No local Bash checkout is available in this assistant environment. No Go command was executed by the assistant, and no source/test fix is claimed. CI/Actions remain excluded.
+- [ ] On the project Bash environment, implement the scoped evaluation-state migration and run the focused Race command repeatedly; then run fresh interpreter Race and relevant package/full suites. Keep test commands as bare Go commands without shell status wrappers.
