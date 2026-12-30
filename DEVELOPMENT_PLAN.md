@@ -24244,3 +24244,32 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 ### Execution boundary
 - [x] Reviewed current main, recursive tree, incoming commit diff, complete root `debug.log`, and plan through remote GitHub reads.
 - [ ] This session still has no Bash-capable local checkout or Go execution facility. No source patch, test edit, gofmt, or local Go execution was performed. Test outcomes are transcribed from the user's committed log. Preserve bare Go test commands without shell status wrappers.
+
+
+## 2026-12-30 — Focused Race rerun: Recovery Marker passes; Staging Writer regresses (main 9acc92b9)
+
+### Incoming state and complete log
+- [x] Verified `main` HEAD `9acc92b907d5e434c04aeddc52d278dd907c43ef`; incoming commit message `debug test` changes only root `debug.log`. Commit diff confirms no production or test source changes.
+- [x] Recursive tree inspection found `debug.log` as the only root `debug*.log` (36,007 bytes; blob SHA `9462c9e8559b3f632610ab298c3c75448a13cf12`). Read the complete log. The checkout fast-forwarded from `6a65c0138` to plan-only commit `042f2a26b` before this batch.
+
+### Latest test evidence
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed (root 21.842s; interpreter 1.452s; runtime 2.221s; remaining packages also passed).
+- [ ] `go vet ./...`: exit 1; Windows Automation production and test files continue to emit many `possible misuse of unsafe.Pointer` diagnostics.
+- [ ] `go test -race -run '^TestStagingWriterRootIdentityRejectsPathReplacement$' -count=100 -timeout=180s`: exit 1; repeated failures at `host_argument_test.go:33048`, `identity check = <nil>, want root directory changed`. This regresses from the prior batch's 100-pass result. Preserve this gate; do not assume the prior pass was durable.
+- [ ] `go test -race -run '^TestFileMutationReceiptStoreRejectsBackingDirectoryReplacedByDirectory$' -count=100 -timeout=180s`: exit 1; failures at `host_argument_test.go:21154`: `Load accepted replacement directory: govba: mutation receipt not found`.
+- [x] `go test -race -run '^TestRecoveryLeaseMarkerPublishRejectsReplacementRoot$' -count=100 -timeout=180s`: exit 0; 100 repetitions passed. This is new positive evidence for the Recovery Marker regression only; no source change in the incoming commit explains the changed result, so keep the gate in subsequent validation.
+- [ ] `go test -race ./internal/interpreter -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -timeout=180s`: exit 1; Race Detector still reports concurrent accesses in `EvaluationContext.newClassInstanceDefinition` at `class_runtime.go:1931-1935`, reached via `newReferencedClassInstanceInTarget` at `project_execution.go:532`. The trace includes snapshot/replacement reads and writes plus deferred restoration writes.
+
+### Assessment and priority changes
+- [x] Ordinary package tests remain green, but they do not supersede focused Race gates.
+- [x] The incoming commit changed only `debug.log`; there is no source or test implementation change to attribute the changed focused outcomes to.
+- [ ] Staging Writer is again failing after the prior 100-pass batch. Treat root-identity replacement protection as unresolved and potentially nondeterministic across runs until the underlying identity/lifetime contract is fixed.
+- [ ] Receipt Store remains failing. Recovery Marker passed this batch, but keep its replacement-root test as a required regression gate and do not infer that other root consumers are fixed.
+- [ ] Continue the shared lifetime-pinned root-handle design for Receipt Store, Recovery Marker, and Staging Writer, with explicit handle lifetime/ownership and handle-relative namespace operations; preserve replacement-directory untouched assertions.
+- [ ] Keep Class construction P1: inventory all shared Variables/Options reads and writes and move mutable execution bindings into invocation-scoped frames without broad locks across VBA/Host callbacks; preserve lifecycle, cleanup, nested construction, rollback, and callback re-entry semantics.
+- [ ] Continue auditing unsafe.Pointer diagnostics by individual ownership/lifetime category; do not blanket-suppress or weaken diagnostics.
+- [ ] Next validation should rerun all four focused Race commands plus `go test ./... -count=1 -timeout=300s`; run vet after relevant pointer-audit changes.
+
+### Execution boundary
+- [x] Reviewed current main HEAD, recursive tree, incoming commit diff, complete root `debug.log`, and plan through remote GitHub reads.
+- [ ] This session still has no Bash-capable local checkout or Go execution facility. No production/test source patch, test edit, gofmt, or local Go execution was performed. Results above are from the user's committed log, not execution in this session. Keep user-facing test commands as bare Go commands without shell wrappers.
