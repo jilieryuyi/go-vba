@@ -23853,3 +23853,39 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 ### Execution boundary
 - [x] Reviewed log and relevant source through remote GitHub reads.
 - [ ] No local Go checkout/execution was available to this assistant. No source change, gofmt, or test execution was performed; test results above are from the user's committed log.
+
+
+
+## 2026-12-30 — Follow-up root replacement stress and full-suite results (main dcd0aa418d)
+
+### Incoming commit and test log
+- [x] Verified `main` HEAD `dcd0aa418dacb3109d22afc59beb4ac07b4b1970`, parent `0d020ea6f8fedc8e24a089ada23c8f072cbec41c`; incoming commit message: `debug test`.
+- [x] The incoming commit changes only root `debug.log`; no production or test source changed. Root listing contains exactly one `debug*.log`: `debug.log` (21,200 bytes; blob SHA `597d66a4314a8fe4f7b410c611b721e9932f28aa`).
+- [x] Read the complete log. No CI/Actions data was accessed.
+
+### Latest debug.log outcomes
+- [x] `go vet`: exit 0.
+- [x] `go test -race -timeout=60s`: exit 0; root package passed (35.611s).
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed with fresh results (root 22.387s; ast 0.080s; interpreter 1.474s; lexer 0.043s; parser 0.100s; project 0.052s; runtime 2.342s; semantic 0.252s; source 0.082s; token 0.039s; typelib 0.576s).
+- [ ] `go test -race -run '^TestRecoveryLeaseMarkerPublishRejectsReplacementRoot$' -count=100 -timeout=180s`: exit 1; the stress run still reports `publisher accepted replacement root` at `host_argument_test.go:22833`. The replacement-root regression remains open despite root Race and full-suite passes.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation production and test files. Continue individual review; do not blanket-suppress.
+- [ ] No focused Class-construction Race test appears in this log. The independent Class P1 remains open and unverified.
+
+### Updated root-identity implementation comparison
+- [x] Re-read `host_argument_transaction_recovery_lease_marker_publish_windows.go`: marker publication opens a directory handle for that publication call and performs namespace operations relative to it. This is operation-scoped anchoring, not retention of the original directory object for the store lifetime.
+- [x] Re-read `host_argument_transaction_store_root_identity.go`: the root-handle verifier exists and is used by recovery lease, manifest, and commit-evidence stores; mutation receipt store verification still calls the FileInfo-based verifier.
+- [x] Re-read `host_argument_transaction_mutation_receipt_store.go`: `validateRoot` still uses `os.Lstat` and `os.SameFile(s.rootIdentity, info)`. The previous failure mode remains possible: if this check accepts a replacement, listing the replacement can yield `ErrHostArgumentTransactionMutationReceiptNotFound` rather than the required typed root-replaced error.
+- [ ] Do not treat the successful full suite as closure: the 100-count marker test directly demonstrates the Windows replacement-root guard remains flaky. Nor does the marker's per-call relative-handle approach prove the handle is the same object originally opened by the store.
+- [ ] Investigate a consistent lifetime-pinned root-handle contract for all transaction stores, including mutation receipts and recovery marker publication. Define handle ownership, Close behavior, concurrent operations, and relative child operations before changing code. Keep the replacement directory untouched and return `ErrHostArgumentTransactionStoreRootReplaced` deterministically.
+- [ ] On the failing Windows filesystem, capture original and replacement volume serial, file index, creation time, and native handle identity. The exact filesystem-level cause is still not proven.
+
+### Next validation gates
+1. Implement and test the shared lifetime-pinned directory identity contract; run marker and mutation-receipt replacement tests at `-count=100`, asserting both the typed error and an untouched replacement directory.
+2. Re-run root Race and fresh `go test ./... -count=1 -timeout=300s`; retain all output in the next root `debug*.log`.
+3. Separately run `go test -race ./internal/interpreter -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -timeout=180s`; require zero race warnings before advancing Class P1.
+4. Continue auditing the 197 vet diagnostics independently, one unsafe-pointer call site at a time.
+5. User-facing test commands remain bare Go commands without shell exit-code wrappers.
+
+### Execution boundary
+- [x] Reviewed the latest log, commit diff, root-identity helper, marker publisher, Windows directory implementation, and receipt store via remote GitHub reads.
+- [ ] This environment has no Bash-capable checkout or Go execution facility. No production/test source edit, gofmt, or local test execution was performed in this round; outcomes above are transcribed from the user's committed log.
