@@ -1,3 +1,31 @@
+## 2026-12-30 — Inspect focused Race failure in newest root debug.log (main aef8b08)
+
+### Repository and incoming change
+- [x] Verified current branch `main`, HEAD `aef8b08d2abe5ef2b9cbc321dc9f83f823e61a52`, parent `156ce5069cb62fbed4db6cd5fbc2c6ff81d12331`.
+- [x] The only root `debug*.log` is `debug.log`, blob SHA `921c2ba21c0754fae7c225f4088ff62f68437110`, 33,657 bytes.
+- [x] Incoming commit changes only `debug.log` (248 additions, 19 deletions); no source or test files changed. The recorded pull fast-forwards from `38484a5ad` to `156ce5069`. No CI/Actions information was accessed.
+
+### New test evidence
+- [x] `go test -timeout=60s`: exit 0, PASS (about 19.9s).
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all listed packages report `ok`, including interpreter.
+- [x] `go test -race -timeout=60s`: exit 0, root package PASS (about 34.1s).
+- [x] Focused stress run `go test -race ./internal/interpreter -run 'TestReferencedClassLookupSynchronizesWithRegistration' -count=20 -timeout=300s`: exit 1. The Race detector reports 6 `WARNING: DATA RACE` blocks; test fails with `race detected during execution of test`.
+- [x] The race traces identify concurrent reads/writes of the same EvaluationContext memory in `(*EvaluationContext).newClassInstanceDefinition`, at `class_runtime.go:1931-1935`, reached through `newReferencedClassInstanceInTarget` and the 12 concurrent workers in `TestReferencedClassLookupSynchronizesWithRegistration`. This directly confirms the shared constructor-state swap/restore remains unsafe.
+- [x] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation implementation and tests. An earlier bare `go vet` block exits 0, but it is not a substitute for the explicit all-packages vet command.
+- [ ] Do not treat the ordinary suite or root-only Race pass as resolution of the focused interpreter Race failure.
+
+### P1 status and next implementation gate
+- [ ] P1 remains open and reproduced. No production or test source changed in this incoming commit.
+- [ ] Implement invocation-scoped execution bindings for Class construction and trace the broader shared swap sites (module declaration staging, `ExecuteModule`, project procedure argument binding). Preserve nested construction, Class_Initialize, Host callback reentrancy, rollback, Context lifecycle admission, cleanup dependencies, and resource ownership. Avoid shallow-copying the Context or holding a broad lock across user/Host code.
+- [ ] Add/retain regression tests for concurrent and nested construction, callback re-entry, and failure rollback. Re-run the focused Race test repeatedly until zero Race warnings; then run the interpreter Race suite and full ordinary suite.
+- [ ] Audit the 197 vet findings independently, one unsafe conversion at a time; do not blanket-suppress diagnostics.
+
+### Execution boundary
+- [x] This review used remote GitHub reads only. The assistant environment still lacks a local Bash checkout, so no source implementation, gofmt, or tests were performed by the assistant in this round. All test outcomes above are transcribed from the user's committed `debug.log`.
+- [ ] Keep user test commands as plain Go commands without shell exit-code wrappers.
+
+---
+
 ## 2026-12-30 — Verify full-suite results in newest root debug.log (main 38484a5)
 
 ### Repository and incoming change
