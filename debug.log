@@ -9,6 +9,21 @@ Already up to date.
 
 ===== exit 0 =====
 
+===== C:\Program Files\Git\bin\bash.exe -c go test ./... -timeout=300s =====
+ok  	github.com/jilieryuyi/go-vba	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/ast	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/lexer	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/parser	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/project	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/source	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/token	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/typelib	(cached)
+
+===== exit 0 =====
+
 ===== C:\Program Files\Git\bin\bash.exe -c go vet ./... =====
 internal\runtime\automation_bstr_windows.go:90:36: possible misuse of unsafe.Pointer
 internal\runtime\automation_byref_windows.go:148:101: possible misuse of unsafe.Pointer
@@ -210,17 +225,459 @@ internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misus
 
 ===== exit 1 =====
 
-===== C:\Program Files\Git\bin\bash.exe -c go test ./... -timeout=300s =====
-ok  	github.com/jilieryuyi/go-vba	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/ast	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/interpreter	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/lexer	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/parser	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/project	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/semantic	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/source	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/token	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/typelib	(cached)
+===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=180s =====
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+==================
+WARNING: DATA RACE
+Read at 0x00c000243010 by goroutine 16:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1931 +0xb16
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
 
-===== exit 0 =====
+Previous write at 0x00c000243010 by goroutine 19:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
+  runtime.deferreturn()
+      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Goroutine 16 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+
+Goroutine 19 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+==================
+==================
+WARNING: DATA RACE
+Write at 0x00c000243010 by goroutine 16:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xbfd
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Previous write at 0x00c000243010 by goroutine 18:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xbfd
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Goroutine 16 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+
+Goroutine 18 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+==================
+==================
+WARNING: DATA RACE
+Read at 0x00c000243010 by goroutine 15:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1931 +0xb16
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Previous write at 0x00c000243010 by goroutine 12:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xbfd
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Goroutine 15 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+
+Goroutine 12 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+==================
+==================
+WARNING: DATA RACE
+Write at 0x00c000243010 by goroutine 15:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xbfd
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Previous write at 0x00c000243010 by goroutine 16:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
+  runtime.deferreturn()
+      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Goroutine 15 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+
+Goroutine 16 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+==================
+==================
+WARNING: DATA RACE
+Read at 0x00c000242ff8 by goroutine 20:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1931 +0xb5d
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Previous write at 0x00c000242ff8 by goroutine 19:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0x104
+  runtime.deferreturn()
+      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Goroutine 20 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+
+Goroutine 19 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+==================
+==================
+WARNING: DATA RACE
+Write at 0x00c000243010 by goroutine 14:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
+  runtime.deferreturn()
+      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Previous write at 0x00c000243010 by goroutine 21:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
+  runtime.deferreturn()
+      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Goroutine 14 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+
+Goroutine 21 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+==================
+    testing.go:1712: race detected during execution of test
+--- FAIL: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.18s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+==================
+WARNING: DATA RACE
+Read at 0x00c00029cff8 by goroutine 1303:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1931 +0xb5d
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Previous write at 0x00c00029cff8 by goroutine 1305:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xc54
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Goroutine 1303 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+
+Goroutine 1305 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+==================
+    testing.go:1712: race detected during execution of test
+--- FAIL: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.15s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.17s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.16s)
+=== RUN   TestReferencedClassLookupSynchronizesWithRegistration
+--- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.19s)
+FAIL
+FAIL	github.com/jilieryuyi/go-vba/internal/interpreter	17.041s
+FAIL
+
+===== exit 1 =====
