@@ -6,26 +6,26 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   354ae1a66..07cf52fe1  main       -> origin/main
-Updating 354ae1a66..07cf52fe1
+   6b1d03ae2..0f3147437  main       -> origin/main
+Updating 6b1d03ae2..0f3147437
 Fast-forward
- DEVELOPMENT_PLAN.md | 31 +++++++++++++++++++++++++++++++
- 1 file changed, 31 insertions(+)
+ DEVELOPMENT_PLAN.md | 23 +++++++++++++++++++++++
+ 1 file changed, 23 insertions(+)
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./... -count=1 -timeout=300s =====
-ok  	github.com/jilieryuyi/go-vba	20.449s
-ok  	github.com/jilieryuyi/go-vba/internal/ast	0.041s
-ok  	github.com/jilieryuyi/go-vba/internal/interpreter	1.409s
-ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.051s
-ok  	github.com/jilieryuyi/go-vba/internal/parser	0.061s
-ok  	github.com/jilieryuyi/go-vba/internal/project	0.062s
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.186s
-ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.238s
-ok  	github.com/jilieryuyi/go-vba/internal/source	0.047s
-ok  	github.com/jilieryuyi/go-vba/internal/token	0.040s
-ok  	github.com/jilieryuyi/go-vba/internal/typelib	0.513s
+ok  	github.com/jilieryuyi/go-vba	21.708s
+ok  	github.com/jilieryuyi/go-vba/internal/ast	0.048s
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	1.475s
+ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.039s
+ok  	github.com/jilieryuyi/go-vba/internal/parser	0.062s
+ok  	github.com/jilieryuyi/go-vba/internal/project	0.053s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.245s
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.223s
+ok  	github.com/jilieryuyi/go-vba/internal/source	0.046s
+ok  	github.com/jilieryuyi/go-vba/internal/token	0.045s
+ok  	github.com/jilieryuyi/go-vba/internal/typelib	0.519s
 
 ===== exit 0 =====
 
