@@ -1,3 +1,32 @@
+## 2026-12-30 — Recheck latest Class race test log 6b8cce23
+
+### Repository and changed-file scope
+- [x] Latest `main` HEAD before this documentation update: `6b8cce23f40b168b0f14816f646ca3b2cc31adb5` (`debug test`), parent `c5a99fdfeb3c85ba6d128e04f0f8ceb99dcb789b`.
+- [x] The branch list still contains `main` and `test/gosub-three-level-loop-boundaries`. Stayed on `main`; did not check out, modify, or use the other branch.
+- [x] Parent comparison confirms the latest debug commit changes only root `debug.log` (92 additions, 92 deletions); no production or test source files changed.
+- [x] Root contains only `debug.log` among `debug*.log`, blob SHA `28a57fdf7d88436d613cc74bc611487e490e3d2b`, 46,147 characters. No numbered debug logs.
+- [x] CI/Actions were not consulted.
+
+### Test outcomes in the newly committed log
+- [x] `go test ./... -timeout=300s`: all listed packages report success, but all are `(cached)`; this does not establish a fresh full-suite pass.
+- [x] `go test ./internal/interpreter -race -count=1 -timeout=240s`: exit 1; `TestReferencedClassLookupSynchronizesWithRegistration` fails and produces six Race warning blocks.
+- [x] `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=1 -v -timeout=180s`: exit 1; same failure, six Race warning blocks. Total: 12 `WARNING: DATA RACE` blocks in the two Race runs.
+- [x] The focused trace again shows concurrent constructor calls from multiple goroutines in the same test, with unsynchronized reads/writes at `class_runtime.go:1931-1932` and deferred writes at `class_runtime.go:1935`. This is not a registration-map race; the constructor's shared `EvaluationContext.Variables` / `Options` swap and restoration race between simultaneous instance constructions.
+- [x] `go vet ./...`: exit 1, 197 `possible misuse of unsafe.Pointer` diagnostics. Keep separate from P1.
+
+### Status
+- [ ] P1 remains open; latest user log demonstrates the same failure as the previous run. No source/test implementation change is present in the latest debug commit.
+- [ ] Do not add a constructor-only lock as the final fix: it fails to address the broader shared mutable execution cursor model and risks nested/reentrant Host callback semantics. A real fix requires invocation-scoped execution bindings or another design that isolates all relevant context reads/writes, including class field/default/type resolution and initializer execution, while retaining cleanup ownership and rollback semantics.
+- [ ] Regression tests should remain in `internal/interpreter/class_runtime_test.go`, covering simultaneous construction, nested/reentrant construction, initializer callbacks, and rollback.
+- [ ] No Go tests were run by this assistant. The available environment still has no local checkout and the prior GitHub clone attempt failed on DNS resolution. This pass made no production or test source edits; findings are based on the committed log and remote source inspection.
+
+Next user-side command:
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=1 -v -timeout=180s
+```
+
+---
+
 ## 2026-12-30 — Review latest debug log commit 868d5e74
 
 ### Repository and log verification
