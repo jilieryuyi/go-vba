@@ -1,3 +1,30 @@
+## 2026-12-30 — Verify full-suite results in newest root debug.log (main 38484a5)
+
+### Repository and incoming change
+- [x] Verified current branch `main`, HEAD `38484a5ad0f8cfe6ee46ade2dceb8c02933aead2` (`debug test`), parent `1bcef796d16ec28ecb076cfcd6972a8da627eb0d`.
+- [x] Root contains one matching log, `debug.log`, blob SHA `0b387a2025f3da0e226c87e50edad693279b50c0`, 20,733 bytes.
+- [x] Compared the incoming commit: it changes only `debug.log` (29 additions, 4 deletions). No production or test source changes.
+- [x] The log records successful checkout and pull, fast-forwarding from `ebd137433` to `1bcef796d`. No CI/Actions information was accessed.
+
+### Test and analysis evidence in this log
+- [x] `go test -timeout=60s`: exit 0; package PASS in about 20.7 seconds.
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; every listed package reports `ok`, including `internal/interpreter`.
+- [x] `go vet ./...`: exit 1, with 197 `possible misuse of unsafe.Pointer` diagnostics concentrated in Windows Automation implementation and test files. Keep this as a separate vet audit; do not globally suppress it or mechanically rewrite pointer conversions.
+- [ ] The log contains no `go test -race` run and no Race detector result. The successful ordinary suite is not evidence that the previously observed Class-construction race is fixed.
+
+### P1 Class-construction race
+- [x] The incoming commit contains no source or test changes; the implementation and existing concurrency regression remain unchanged.
+- [ ] P1 remains open. `newClassInstanceDefinition` still needs a scoped invocation-binding design rather than shared `EvaluationContext.Variables`/`Options` swapping. Preserve nested construction, Class_Initialize, Host callback reentrancy, rollback, Context lifecycle admission, cleanup ownership, and resource ownership.
+- [ ] Broader shared swap sites remain in scope: module declaration staging, `ExecuteModule`, project procedure argument binding, and Class construction. Do not solve this with a shallow Context copy or a coarse lock held across user/Host code.
+- [ ] Next race gate: repeat the focused Class construction/registration race test under `-race`, then run the interpreter Race suite. Capture actual command output and exit status in the next root `debug*.log`.
+
+### Execution boundary and next work
+- [x] This review used remote GitHub reads. The available execution environment still has no local Bash checkout; no source edits, gofmt, or tests were executed by this assistant in this round. The test results above are from the user's committed `debug.log`.
+- [ ] Do not mark P1 complete until the Race detector is clean. Investigate the 197 vet findings separately, preserving Windows/Go 1.26.5 compatibility.
+- [ ] After focused Race validation, rerun fresh `go test ./... -count=1 -timeout=300s`.
+
+---
+
 ## 2026-12-30 — Verify newest root debug.log at main ebd1374
 
 ### Repository and incoming change
