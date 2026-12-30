@@ -24816,3 +24816,33 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [x] Reviewed full current root log, plan tail, EvaluationContext field declaration, executionFrame definition, constructor, module registration/execution, procedure activation, optional class argument binding, and class method invocation paths.
 - [ ] No Bash-capable local checkout or Go execution facility is exposed in this session. No production/test source edit, gofmt, or local Go command was performed. This audit is a source-level design inventory, not a validated implementation.
 - [ ] User-facing test commands remain bare Go commands without shell exit-code wrappers.
+
+
+## 2026-12-31 — Reconcile newest main debug.log (07328f8); Class invocation race remains reproducible
+
+### Incoming repository state
+- [x] Confirmed the latest repository commit is `07328f8fa79d175bcdb824465722b87d66bffa6b` (`debug test`) and the development target is `main`.
+- [x] Compared the incoming commit diff: it updates the root diagnostic log; no implementation or regression-test source change is present.
+- [x] Read the current root `debug.log` and inspected the constructor, referenced-project construction path, existing execution-frame implementation, and the existing concurrent referenced-class test.
+- [x] The latest source still temporarily replaces `EvaluationContext.Variables` and `Options` in `newClassInstanceDefinition`, then restores them in a defer. The current `executionFrame` owns control-flow state only and does not isolate the complete invocation environment.
+
+### Latest test evidence recorded in debug.log
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed (root 25.036s; interpreter 1.582s; runtime 2.427s; remaining packages also passed).
+- [ ] `go test -race ./internal/interpreter -timeout=300s`: exit 1; `TestReferencedClassLookupSynchronizesWithRegistration` reports data races in `newClassInstanceDefinition` at `class_runtime.go:1931-1935`, reached via `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] `go test -race ./internal/interpreter -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -timeout=300s`: exit 1; the focused repeated run also reports the same shared-Context binding race.
+- [ ] The diagnostic log records `go vet ./...` failure with Windows Automation `possible misuse of unsafe.Pointer` diagnostics; retain this as an independent audit gate. Do not suppress the analyzer or mechanically rewrite casts.
+- [ ] Root-identity/lifetime Race gates for Staging Writer, File Mutation Receipt Store, and Recovery Marker remain independent; this batch does not establish new passes for them.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%; the incoming commit contains no production or test source fix.
+- [x] Reconfirmed the defect is not solved by class-registry synchronization: the race occurs during constructor execution after class definition lookup.
+- [ ] Continue the explicit invocation-binding migration. The initial stage must cover constructor field/type/bounds evaluation, Class_Initialize, class member invocation, and optional class argument binding; later stages must cover module staging/execution and procedure activation. Preserve nested parent-frame semantics and Host callback re-entry.
+- [ ] Do not use goroutine-ID maps, shallow Context copies, or broad locks held across VBA/Host execution. Keep lifecycle admission, cleanup ownership, registries, project-reference ownership, and resource state on the Context where appropriate.
+- [ ] Add regression coverage for concurrent same-Context construction and methods, nested construction, Class_Initialize Host re-entry, rollback, and caller binding restoration after error/panic. Require focused Race repetition before completion.
+
+### Work performed this iteration and execution boundary
+- [x] Reviewed current main commit metadata/diff, root debug log evidence, DEVELOPMENT_PLAN.md, and relevant interpreter source/test excerpts.
+- [x] Updated this plan with the newest committed diagnostic evidence.
+- [ ] No production/test source edit or local Go test execution was performed in this session. This environment exposes remote GitHub repository operations but no local Bash checkout/Go execution facility; the test outcomes above are from the committed user-provided `debug.log`, not independently rerun here.
+- [ ] No CI or GitHub Actions results were inspected.
+- [ ] Keep user-facing test commands as bare Go commands without shell exit-code wrappers.
