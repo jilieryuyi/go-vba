@@ -1,3 +1,34 @@
+## 2026-12-31 — Reconcile latest debug.log (main 85baaa4); six constructor races persist
+
+### Incoming repository state
+- [x] Latest incoming `main` commit: `85baaa41a63e13077aad4d3040e3b7d46343d4e8` (`debug test`), parent `a441e90f2d2fee8f9bbf11d94bce2f7075997efc`.
+- [x] Root enumeration found exactly one `debug*.log`: `debug.log` (33,357 bytes; blob `ed437e63bfa0ef1e682947ea84c9aefb7812637f`).
+- [x] Commit comparison (`a441e90`..`85baaa4`) shows only `debug.log` changed (50 additions, 50 deletions; 100 changed lines). No production/test source changes.
+- [x] Log pulls and tests `a441e90`; no invocation-state implementation is included.
+
+### Latest log results
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages pass. Root 21.326s, interpreter 1.473s, runtime 2.285s.
+- [ ] `go test -race ./internal/interpreter -timeout=300s`: exit 1; `TestReferencedClassLookupSynchronizesWithRegistration` fails (0.22s), six `WARNING: DATA RACE` reports; interpreter package 7.476s.
+- [x] Race trace remains at `class_runtime.go:1931-1932` (shared `EvaluationContext.Variables` read/write) and constructor deferred restoration at line 1935. Both goroutines originate in the same referenced-class construction test and call `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] `go vet ./...`: exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics, concentrated in Windows Automation source and tests.
+- [x] Bare `go vet`: exit 0.
+- [ ] No focused Race `-count=100` result or isolated Race results for Staging Writer, File Mutation Receipt Store, and Recovery Marker appear in this log.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%; the incoming commit only updates `debug.log`, and the constructor race remains reproducible.
+- [x] The reported failure is stable across successive submitted test batches: the same constructor, shared Context binding fields, deferred restoration, and referenced-project call path recur. This is not evidence of a registry-lookup race or a flaky test-only issue.
+- [ ] Do not add a registry mutex or a broad lock around VBA/Host execution as a workaround. Continue the explicit invocation-frame migration already scoped above: constructor, class invocation, optional argument binding first; then module staging/execution and procedure activation, with parent-frame propagation.
+- [ ] Add tests for concurrent same-Context construction, concurrent class methods, nested construction, `Class_Initialize` Host re-entry, failure rollback, and caller binding restoration after panic/error. Require focused Race repetition before completion.
+- [ ] Keep unsafe.Pointer vet classification and root-identity/lifetime Race gates independent.
+
+### Work performed this iteration
+- [x] Read the full root `debug.log`, checked all command exit statuses, package results, race report count and vet diagnostic count.
+- [x] Compared the incoming commit to its parent; confirmed no source or test changes.
+- [ ] No production/test source edit and no independent Go command execution occurred in this session; results are from the committed user-provided log.
+- [x] Root retains exactly one `DEVELOPMENT_PLAN.md` and one `debug.log`; all work remains on `main`; no branch creation/switch. No CI / GitHub Actions inspection.
+
+---
+
 ## 2026-12-31 — Reconcile latest debug.log (main 88b3104); constructor binding race unchanged
 
 ### Incoming repository state
