@@ -23785,3 +23785,36 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 ### Execution boundary
 - [x] Review used remote GitHub reads only. No local Bash checkout was available, so no source changes, gofmt, or tests were performed by the assistant. Results above are transcribed from the committed log.
 - [ ] Keep user-facing test commands as plain Go commands without shell exit-code wrappers.
+
+
+## 2026-12-30 — Latest root debug.log review (main 6065d81e6)
+
+### Repository and incoming change
+- [x] Verified current remote `main` HEAD `6065d81e636e03f9d7a575398f253024a15ccd99` (commit message: `debug test`, parent `b27234ab40f8e228a6469b80cb1e0e42b4abb16d`). The commit changes only the root `debug.log`; no production or test source changed.
+- [x] Root listing contains one matching log: `debug.log` (21,075 bytes; blob SHA `79f5d416e653251578f9eef18c973ddee6b890fb`). No CI/Actions data was accessed.
+- [x] The log's pull step fast-forwarded the user's checkout from `9afcd2959` to `b27234ab4`; the log-only HEAD `6065d81e636e03f9d7a575398f253024a15ccd99` was not itself pulled into that tested checkout.
+
+### Latest debug.log command results
+- [x] `go vet`: exit 0.
+- [x] `go test -timeout=60s`: exit 0, PASS (19.922s).
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed with fresh results (root 20.557s; ast 0.042s; interpreter 1.408s; lexer 0.040s; parser 0.058s; project 0.055s; runtime 2.260s; semantic 0.241s; source 0.044s; token 0.047s; typelib 0.508s).
+- [ ] `go test -race -timeout=60s`: exit 1. Root package test `TestRecoveryLeaseMarkerPublishRejectsReplacementRoot` failed at `host_argument_test.go:22833` with `publisher accepted replacement root`. The Race gate is not passing.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation production/test files. Keep these diagnostics separate from the root Race failure; do not blanket-suppress them.
+- [ ] No focused Class constructor Race command appears in this log. The previously reproduced Class P1 remains unverified and open.
+
+### Root replacement failure — source inspection
+- [x] Inspected `TestRecoveryLeaseMarkerPublishRejectsReplacementRoot`: it records the original directory identity, renames that directory, creates a new directory at the original path, then requires publication to fail and the replacement directory to remain empty.
+- [x] Inspected the Windows transaction-store directory opener. Its `sameWindowsTransactionStoreDirectoryIdentity` check combines `os.SameFile` with the captured `CreationTime`; the test result demonstrates that this check did not reject the replacement directory in the reported Windows run.
+- [ ] The exact reason is not established from the log/source inspection alone (possible file-ID reuse and timestamp granularity are hypotheses, not confirmed root cause). Reproduce on the user's Windows environment and inspect the before/after native volume serial, file index, creation timestamp, and handle metadata before changing the identity protocol.
+- [ ] Do not weaken the replacement-root test or accept pathname-only checks. The required property is that operations remain anchored to the original directory object and never mutate a replacement at the same path.
+
+### Class P1 and next implementation gates
+1. Resolve the Windows replacement-root identity failure and add/retain deterministic regression coverage; then rerun the root Race test until it passes.
+2. Separately continue invocation-scoped execution binding work for Class construction. The present log contains no focused Class Race result and no Class source changes.
+3. Run `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -timeout=180s`; require exit 0 and zero Race warnings. Then run interpreter Race and fresh `go test ./... -count=1 -timeout=300s`.
+4. Continue the independent audit of the 197 Windows Automation `unsafe.Pointer` diagnostics; fix or document individual sites without broad suppression.
+5. Keep user-facing test commands as bare Go commands, without shell exit-code wrappers.
+
+### Execution boundary
+- [x] Reviewed the latest log and relevant Windows source/test files through remote GitHub reads.
+- [ ] This environment has no Bash-capable checkout or Go execution facility. No production/test source edit, gofmt, or local test execution was performed; all test outcomes above are transcribed from the user's committed `debug.log`.
