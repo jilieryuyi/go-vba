@@ -6,8 +6,8 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   3c598c91e..a4a26bb41  main       -> origin/main
-Updating 3c598c91e..a4a26bb41
+   8ce02dae1..30ef8aadc  main       -> origin/main
+Updating 8ce02dae1..30ef8aadc
 Fast-forward
  DEVELOPMENT_PLAN.md | 31 +++++++++++++++++++++++++++++++
  1 file changed, 31 insertions(+)
@@ -232,6 +232,6 @@ internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misus
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
 PASS
-ok  	github.com/jilieryuyi/go-vba	35.471s
+ok  	github.com/jilieryuyi/go-vba	34.843s
 
 ===== exit 0 =====
