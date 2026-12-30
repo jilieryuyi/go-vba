@@ -25595,3 +25595,33 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [x] Checked common local workspace roots; no local `go-vba` checkout was found. Go 1.23.2 is installed, but there is no project worktree, so no independent reproduction or source edit was possible.
 - [ ] No Go command was independently executed; results are from the committed log. No production/test source changed.
 - [x] Work remains on `main`; no branch creation/switch. No CI inspection.
+
+
+---
+
+## 2026-12-31 — Reconcile root debug.log (main 34e27d1); prior root Race assertion no longer reproduced
+
+### Incoming repository state
+- [x] Incoming `main` HEAD: `34e27d1ae109e6c100a9cea31218f9edc92b3eb8` (`debug test`), parent `f47eb744255aab84bfe7697e3ccaf8784b5c08ed`.
+- [x] Root enumeration finds exactly one `debug*.log`: `debug.log` (20,678 bytes; blob `37503a499b51710a48f22a057029a8c45fe6a9a1`).
+- [x] Incoming commit changes only `debug.log`. Pull step fast-forwards from `42358256b` to `f47eb7442`, which contains the prior plan-only update. No production or test source changed.
+
+### Latest committed log results
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages report success, but every package is `(cached)`. This is not fresh full-suite evidence.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation implementation/tests; independent of P008.
+- [x] `go test -race -timeout=60s`: exit 0; root package only, 36.407s.
+- [x] Previous run's assertion failure `TestRecoveryLeaseMarkerPublishRejectsReplacementRoot` (`publisher accepted replacement root`) is absent from this run. Record as not reproduced in this run only; no evidence of a source fix or a dedicated repeated regression test.
+- [ ] No focused `internal/interpreter` Race run, no constructor race repetition, and no fresh uncached full-suite run are recorded.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. Incoming commit changes only the diagnostic log.
+- [ ] No new source evidence that shared `EvaluationContext.Variables` / `Options` constructor swapping has been removed. Continue invocation-local frame migration with nested frame propagation, Host callback / `Class_Initialize` re-entry, rollback, cleanup retry, lifecycle admission, and resource ownership preserved.
+- [ ] Do not use goroutine-ID maps, shallow Context copies, or locks held across VBA/Host execution.
+- [ ] Require fresh full-suite tests and focused interpreter Race repetition for same-Context construction, concurrent class methods, nested construction, callback re-entry, rollback, panic/error restoration, and caller binding restoration.
+
+### Work performed this iteration
+- [x] Read the complete sole root `debug.log`, enumerated root `debug*.log` matches, and compared the incoming commit with its parent.
+- [x] Checked `/workspace`, `/workspaces`, `/tmp`, and `/root` for a local `go-vba` checkout; none was found. Go 1.23.2 is installed, but no project worktree exists.
+- [ ] No Go command was independently executed against this repository; all test outcomes above are transcribed from the committed log. No production/test source changed.
+- [ ] Source-level triage/fix for the intermittent replacement-root assertion remains unperformed; absence from this log is not proof of resolution.
+- [x] Work remains on `main`; no branch creation/switch. No CI inspection.
