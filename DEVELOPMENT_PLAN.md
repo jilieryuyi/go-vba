@@ -22907,3 +22907,26 @@ go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronize
 - [x] Branch listing still contains `main` and `test/gosub-three-level-loop-boundaries`. The available GitHub connector exposes no branch deletion action; no deletion is claimed.
 - [x] No local Bash checkout is available in this assistant environment. No Go command was executed by the assistant, and no source/test fix is claimed. CI/Actions remain excluded.
 - [ ] On the project Bash environment, implement the scoped evaluation-state migration and run the focused Race command repeatedly; then run fresh interpreter Race and relevant package/full suites. Keep test commands as bare Go commands without shell status wrappers.
+
+
+## 2026-12-30 — Latest debug.log still reproduces shared Class context race
+
+### Log and validation
+
+- [x] Repository-root enumeration finds exactly one `debug*.log`: `debug.log`, 46,918 bytes, blob SHA `9f11f7b5a664d36ab1556459eb4a12ae6c4f096d` (658 lines).
+- [x] Log shows `git checkout .` and `git pull` exit 0. Pull advances only to plan commit `102496788`; the immediately following repository commit `a09b87f8` changes only `debug.log` (91 additions / 91 deletions), not source or tests.
+- [x] `go test ./... -timeout=300s` exits 0, with all 11 packages marked `(cached)`; no fresh package test evidence.
+- [x] Bare `go vet` exits 0. `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics.
+- [x] Focused Race command `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s` exits 1: 99 PASS, 1 FAIL, and 6 Race Detector warnings. The stack still identifies concurrent reads/writes of `EvaluationContext` in `newClassInstanceDefinition` at `class_runtime.go:1931-1935`.
+
+### Source and branch state
+
+- [x] Re-read current `class_runtime.go`, `context.go`, and `class_runtime_test.go`. The constructor still swaps shared `c.Variables/c.Options` and restores them in a defer; these Context fields remain ordinary mutable fields. No evaluation-state frame or dedicated concurrent/reentrant regression test for this defect has landed.
+- [x] Current branch enumeration remains `main` plus `test/gosub-three-level-loop-boundaries`; the available GitHub connector has no branch-delete action.
+- [ ] Keep P1 Class Race open. A 99/100 result is a failure. Implement the per-invocation evaluation-state boundary across construction and bound member invocation, preserving nested calls, callback reentrancy, and cleanup ownership; do not use a coarse lock held across Host/VBA callbacks.
+- [ ] Keep the 197 vet diagnostics open for provenance/lifetime review; no blanket suppression.
+
+### Execution boundary
+
+- [x] No local Bash project checkout is available to this assistant. No Go command was executed by the assistant and no source/test fix is claimed. CI/Actions remain excluded.
+- [ ] Next validation after source migration: focused 100-run Race test with zero warnings, then fresh interpreter Race and relevant package/full suites. Test commands remain bare Go commands without shell exit-status wrappers.
