@@ -25038,3 +25038,26 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] Re-read current constructor lines 1924-1942: Context-wide `c.Variables` and `c.Options` are still replaced for construction and restored in a defer. The reported race mechanism remains in source; P008 remains P1 / in progress / 15%.
 - [ ] No production/test source change, formatting, or independent Go execution was performed in this session; all test outcomes above are transcribed from the committed log. Remote GitHub operations do not provide a local checkout or Bash-capable Go execution environment, so local worktree state and independent verification remain unavailable.
 - [ ] No CI or GitHub Actions results were inspected. Preserve the existing requirement that user-facing test commands are bare Go commands without shell status wrappers.
+
+
+## 2026-12-31 — Reconcile newest debug.log (main 069ee70); constructor Race failure persists
+
+### Repository and log
+- [x] Rechecked remote default branch `main`; latest HEAD `069ee70846f75af8caf1e52fe8bffd34ec2a0caf` (`debug test`) changes only root `debug.log`.
+- [x] Root contains exactly one `debug*.log`: `debug.log`, blob `b8c4064338c17972e3e3a1cbdcda17b9af6c5100`, 46841 bytes, 697 lines. Read the complete log.
+- [x] Log setup records `git checkout .` and a fast-forward pull from `d74141920` to `612ee19a9`; the pulled commit changes only `DEVELOPMENT_PLAN.md`. No source or test implementation changes are included.
+
+### Recorded verification results
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages pass (root 22.503s, interpreter 1.400s, runtime 2.207s).
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages pass from cache.
+- [ ] `go test -race ./internal/interpreter -timeout=300s`: exit 1; six Race Detector reports; `TestReferencedClassLookupSynchronizesWithRegistration` fails (7.060s).
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; six further Race Detector reports; the same test fails (7.075s). Total in this log: 12 `WARNING: DATA RACE` entries.
+- [ ] Race stack frames still include `class_runtime.go:1931-1935` and `project_execution.go:532`; no changed failure path or evidence of a fix.
+- [ ] `go vet ./...`: exit 1 with 197 Windows Automation `possible misuse of unsafe.Pointer` diagnostics. Bare `go vet`: exit 0; this is not equivalent to the full-package command.
+- [ ] No passing focused Race `-count=100` result is present.
+
+### P008 status and execution boundary
+- [ ] Current source lines 1931-1935 still save, replace, and defer-restore Context-wide `c.Variables` and `c.Options`; constructor race root cause remains present.
+- [ ] P008 remains P1 / in progress / 15%; no implementation progress is claimed from a log-only commit.
+- [ ] This session did not independently execute Go commands, modify production/test source, or run gofmt. Test outcomes above are recorded-log results, not independently reproduced. Remote GitHub access does not supply a local checkout or Bash-capable Go execution environment.
+- [ ] No CI/GitHub Actions results were inspected. Keep test commands in user-facing instructions as bare Go commands without shell status wrappers.
