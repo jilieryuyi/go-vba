@@ -9,21 +9,6 @@ Already up to date.
 
 ===== exit 0 =====
 
-===== C:\Program Files\Git\bin\bash.exe -c go test ./... -timeout=300s =====
-ok  	github.com/jilieryuyi/go-vba	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/ast	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/interpreter	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/lexer	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/parser	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/project	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/semantic	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/source	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/token	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/typelib	(cached)
-
-===== exit 0 =====
-
 ===== C:\Program Files\Git\bin\bash.exe -c go vet ./... =====
 internal\runtime\automation_bstr_windows.go:90:36: possible misuse of unsafe.Pointer
 internal\runtime\automation_byref_windows.go:148:101: possible misuse of unsafe.Pointer
@@ -224,3 +209,18 @@ internal\runtime\automation_typelib_native_windows_test.go:52:15: possible misus
 internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misuse of unsafe.Pointer
 
 ===== exit 1 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test ./... -timeout=300s =====
+ok  	github.com/jilieryuyi/go-vba	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/ast	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/lexer	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/parser	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/project	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/source	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/token	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/typelib	(cached)
+
+===== exit 0 =====
