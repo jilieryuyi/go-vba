@@ -6,11 +6,11 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   a7ab04336..932966b97  main       -> origin/main
-Updating a7ab04336..932966b97
+   eec6b7e46..c224d9c66  main       -> origin/main
+Updating eec6b7e46..c224d9c66
 Fast-forward
- DEVELOPMENT_PLAN.md | 23 +++++++++++++++++++++++
- 1 file changed, 23 insertions(+)
+ DEVELOPMENT_PLAN.md | 28 ++++++++++++++++++++++++++++
+ 1 file changed, 28 insertions(+)
 
 ===== exit 0 =====
 
@@ -229,3 +229,9 @@ internal\runtime\automation_typelib_native_windows_test.go:52:15: possible misus
 internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misuse of unsafe.Pointer
 
 ===== exit 1 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
+PASS
+ok  	github.com/jilieryuyi/go-vba	35.451s
+
+===== exit 0 =====
