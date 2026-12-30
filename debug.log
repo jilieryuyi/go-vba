@@ -6,37 +6,13 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   85e1c66ac..38b25f742  main       -> origin/main
-Updating 85e1c66ac..38b25f742
+   2623b4d95..c0e3f4122  main       -> origin/main
+Updating 2623b4d95..c0e3f4122
 Fast-forward
- DEVELOPMENT_PLAN.md | 47 +++++++++++++++++++++++++++++++++++++++++++++++
- 1 file changed, 47 insertions(+)
+ DEVELOPMENT_PLAN.md | 34 ++++++++++++++++++++++++++++++++++
+ 1 file changed, 34 insertions(+)
 
 ===== exit 0 =====
-
-===== C:\Program Files\Git\bin\bash.exe -c go test ./... -count=1 -timeout=300s =====
-ok  	github.com/jilieryuyi/go-vba	20.235s
-ok  	github.com/jilieryuyi/go-vba/internal/ast	0.038s
-ok  	github.com/jilieryuyi/go-vba/internal/interpreter	1.363s
-ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.040s
-ok  	github.com/jilieryuyi/go-vba/internal/parser	0.056s
-ok  	github.com/jilieryuyi/go-vba/internal/project	0.049s
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.144s
-ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.215s
-ok  	github.com/jilieryuyi/go-vba/internal/source	0.043s
-ok  	github.com/jilieryuyi/go-vba/internal/token	0.044s
-ok  	github.com/jilieryuyi/go-vba/internal/typelib	0.489s
-
-===== exit 0 =====
-
-===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
---- FAIL: TestRecoveryLeaseMarkerPublishRejectsReplacementRoot (0.02s)
-    host_argument_test.go:22833: publisher accepted replacement root
-FAIL
-exit status 1
-FAIL	github.com/jilieryuyi/go-vba	34.250s
-
-===== exit 1 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go vet ./... =====
 internal\runtime\automation_bstr_windows.go:90:36: possible misuse of unsafe.Pointer
@@ -236,5 +212,29 @@ internal\runtime\automation_native_reference_release_retry_windows_test.go:675:1
 internal\runtime\automation_native_reference_release_retry_windows_test.go:724:39: possible misuse of unsafe.Pointer
 internal\runtime\automation_typelib_native_windows_test.go:52:15: possible misuse of unsafe.Pointer
 internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misuse of unsafe.Pointer
+
+===== exit 1 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test ./... -count=1 -timeout=300s =====
+ok  	github.com/jilieryuyi/go-vba	21.505s
+ok  	github.com/jilieryuyi/go-vba/internal/ast	0.075s
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	1.475s
+ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.043s
+ok  	github.com/jilieryuyi/go-vba/internal/parser	0.065s
+ok  	github.com/jilieryuyi/go-vba/internal/project	0.051s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.332s
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.219s
+ok  	github.com/jilieryuyi/go-vba/internal/source	0.040s
+ok  	github.com/jilieryuyi/go-vba/internal/token	0.045s
+ok  	github.com/jilieryuyi/go-vba/internal/typelib	0.518s
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
+--- FAIL: TestFileMutationReceiptStoreRejectsBackingDirectoryReplacedByDirectory (0.01s)
+    host_argument_test.go:21154: Load accepted replacement directory: govba: mutation receipt not found
+FAIL
+exit status 1
+FAIL	github.com/jilieryuyi/go-vba	33.861s
 
 ===== exit 1 =====
