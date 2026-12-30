@@ -24986,3 +24986,33 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] This session exposes remote GitHub operations but no local checkout or Bash-capable Go 1.26 execution facility. Local `git status`, branch state, formatting, and test execution remain unverified. Do not infer a clean local worktree from remote GitHub state.
 - [ ] No CI or GitHub Actions results were inspected.
 - [ ] User-facing test commands remain bare Go commands without shell status wrappers.
+
+
+
+## 2026-12-31 — Reconcile latest debug.log (main 1b9a56d); constructor race still unresolved
+
+### Repository and diagnostic log
+- [x] Confirmed default/development branch is `main`; latest HEAD is `1b9a56dc61a1ebc4d282ce24aa869922b79a0f63`. Its only changed file is root `debug.log`; no production or test source changed.
+- [x] Root `debug.log` (blob `f2845276cae8e67a840f9c83926ebe5808b0546e`) was read completely: 697 lines. It is the root diagnostic file for this batch.
+- [x] The log records `git checkout .` and a fast-forward pull from `c8fb0c9` to `cab92c6` before tests; remote history since then contains plan/log-only commits, not a constructor implementation fix.
+
+### Latest test results recorded in debug.log
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages pass (root 20.631s; interpreter 1.477s; runtime 2.293s; all remaining packages pass).
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages pass from cache.
+- [ ] `go test -race ./internal/interpreter -timeout=300s`: exit 1; six Race Detector reports; `TestReferencedClassLookupSynchronizesWithRegistration` fails.
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; the same six reports and regression test fail again. Across both runs the log contains 12 `WARNING: DATA RACE` entries.
+- [ ] The conflicts remain in `EvaluationContext.newClassInstanceDefinition` at `class_runtime.go:1931-1935`, reached via `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] `go vet ./...`: exit 1 with 197 Windows Automation `possible misuse of unsafe.Pointer` diagnostics.
+- [x] The separate bare `go vet` command in the same log exits 0. This does not establish that `go vet ./...` passes; preserve the distinction and investigate package/platform scope separately.
+- [ ] No focused Race `-count=100` pass is recorded.
+
+### P008 — invocation-state ownership
+- [x] Re-read current `class_runtime.go` constructor lines 1931-1935: the implementation still snapshots Context-wide `c.Variables`/`c.Options`, replaces them with instance bindings/options, and restores them in a defer. The root cause remains present in source.
+- [ ] P008 remains P1 / in progress / 15%; latest commit contains only a log update, so no implementation progress is claimed.
+- [ ] Next implementation step remains an explicit invocation-local binding/frame design, not a registry lock or Context shallow copy. Preserve nested frame propagation, Host callback re-entry, constructor rollback, cleanup ownership/retry, lifecycle admission, and caller bindings on error/panic.
+
+### Execution boundary
+- [ ] No production/test source edit, gofmt, or Go command was independently run in this session; results above are transcribed from the committed log.
+- [ ] This session has remote GitHub read/write access but no local checkout or Bash-capable Go 1.26 execution environment. Local worktree status, branch state, formatting, and independent test execution are unverified.
+- [ ] No CI or GitHub Actions results were inspected.
+- [ ] User-facing test commands remain bare Go commands without shell status wrappers.
