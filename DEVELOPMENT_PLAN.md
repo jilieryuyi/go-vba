@@ -1,3 +1,35 @@
+## 2026-12-31 — Reconcile latest debug.log (main 88b3104); constructor binding race unchanged
+
+### Incoming repository state
+- [x] Latest incoming `main` commit: `88b3104f220c7e42a5eb53bdde831cc6074d5901` (`debug test`), parent `9e4f2629e1d1272929c2623f7dffb2bcb5ce58c4`.
+- [x] Root enumeration found exactly one `debug*.log`: `debug.log` (33,357 bytes; blob `1dd2fdde56c47434c0051d6f76acf5f1b7e602ba`).
+- [x] Commit comparison (`9e4f262`..`88b3104`) shows only `debug.log` changed (46 additions, 46 deletions; 92 changed lines). No production/test source changes are present.
+- [x] Log pulls and tests `9e4f262`; this run does not contain an invocation-state implementation.
+
+### Latest log results
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages pass. Root 22.182s, interpreter 1.489s, runtime 2.330s.
+- [ ] `go test -race ./internal/interpreter -timeout=300s`: exit 1; `TestReferencedClassLookupSynchronizesWithRegistration` fails (0.21s), six `WARNING: DATA RACE` reports; interpreter package 7.306s.
+- [x] Race trace remains at `class_runtime.go:1931-1932` (shared `EvaluationContext.Variables` read/write) and deferred restore at line 1935; concurrent goroutines enter through `newReferencedClassInstanceInTarget` at `project_execution.go:532`, from `class_runtime_test.go:303-307`.
+- [ ] `go vet ./...`: exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics, primarily Windows Automation implementation/tests.
+- [x] Bare `go vet`: exit 0.
+- [ ] No focused Race `-count=100` output or isolated Race results for Staging Writer, File Mutation Receipt Store, and Recovery Marker appear in this log.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. The incoming commit changes only the diagnostic log; the race is not fixed.
+- [x] The latest run reproduces the same race addresses and call path. The class registry lookup lock does not cover the subsequent constructor execution and cannot serialize or isolate the mutable invocation binding.
+- [x] Current constructor temporarily swaps Context-owned `Variables` and `Options` to instance state, then restores them in a defer. This remains unsafe for concurrent same-Context construction and callback re-entry.
+- [ ] Continue with the already documented staged migration: add explicit invocation-frame accessors and convert constructor, class invocation, and optional argument binding first; then migrate module staging/execution and procedure activation. Preserve parent-frame semantics for nested calls and Host callback re-entry. Do not use goroutine-ID maps, shallow Context copies, or locks held across VBA/Host execution.
+- [ ] Add and run focused tests for concurrent constructors, concurrent class methods on one Context, nested construction, `Class_Initialize` Host re-entry, failure rollback, and caller binding restoration after panic/error. Require focused Race repetition before marking complete.
+- [ ] Keep the 197 unsafe.Pointer vet findings as a separate ownership/lifetime audit; do not suppress them.
+
+### Work performed this iteration
+- [x] Read the complete current root debug log, extracted command exit statuses, package outcomes, race stack, and vet diagnostic count.
+- [x] Compared incoming commit with its parent; confirmed only `debug.log` changed.
+- [ ] No production/test source was changed and no Go command was independently run in this session; all test outcomes above are from the committed log.
+- [x] Root retains exactly one `DEVELOPMENT_PLAN.md` and one `debug.log`; work remains on `main`, with no branch creation/switch. No CI / GitHub Actions inspection was performed.
+
+---
+
 ## 2026-12-31 — Reconcile latest debug.log (main 7d1392a); shared constructor binding race reproduces
 
 ### Incoming repository state
