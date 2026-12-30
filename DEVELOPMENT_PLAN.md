@@ -25211,3 +25211,28 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 ### Execution boundary
 - [ ] No production/test source edit, gofmt, or Go command was independently run in this session; all test outcomes above are transcribed from the committed user-provided log. Remote GitHub access does not provide a local checkout or Bash-capable Go execution environment. Local worktree status, branch state, formatting, and independent verification remain unverified.
 - [ ] No CI/GitHub Actions results were inspected. Keep user-facing test commands as bare Go commands without shell status wrappers.
+
+
+
+## 2026-12-31 — Reconcile newest debug.log (main 164e523); focused constructor Race remains reproducible
+
+### Incoming repository and log
+- [x] Rechecked remote `main`: HEAD is `164e52393d7512d37bf7737f33769e8d194d8c3b` (`debug test`). Its only changed path is root `debug.log`; no implementation or test source changed.
+- [x] Root diagnostic file is `debug.log`, blob `74ee4733dc26db3a389031dbc0e338661a78f787` (36,381 bytes). Read the complete file. The log's pull fast-forwards the local checkout from `0887e4a` to `26893e0`; the test outcomes below therefore describe `26893e0`, not the later log-only HEAD `164e523`.
+- [x] The latest log refreshes the same focused regression run with updated timings and seven visible `WARNING: DATA RACE` markers (the prior recorded version showed six); this does not represent a fix or a clean Race run.
+
+### Recorded verification
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages pass (root 21.259s; interpreter 1.369s; runtime 2.211s; all remaining packages pass).
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages pass from cache.
+- [x] `go test -race -timeout=60s`: exit 0; root package passes (35.438s). This does not validate interpreter concurrency.
+- [ ] `go test -race ./internal/interpreter -run TestReferencedClassLookupSynchronizesWithRegistration -count=100 -timeout=300s`: exit 1 after 21.536s; the test fails with seven visible Race Detector warnings. Reports still involve concurrent reads/writes and deferred restoration at `class_runtime.go:1931-1935`, reached through `project_execution.go:532` from `class_runtime_test.go:303-307`.
+- [ ] `go vet ./...`: exit 1 with 197 Windows Automation `possible misuse of unsafe.Pointer` diagnostics. Bare `go vet`: exit 0; it is not equivalent to the full-package command.
+
+### P008 — invocation-state ownership
+- [x] Re-read `internal/interpreter/class_runtime.go` around lines 1931-1942 (blob `4b9994e36692fb141c7fb120011d3fd0899241b8`): the constructor still swaps Context-wide `c.Variables`/`c.Options` for instance-local values and restores them in a defer.
+- [ ] P008 remains P1 / in progress / 15%. The latest commit is diagnostic-log-only; no implementation progress is claimed.
+- [ ] Keep the explicit invocation-local frame migration and the focused repeated Race test as a completion gate. Preserve nested calls, Host callback re-entry, rollback, cleanup retry, lifecycle admission, and ownership; do not mask the defect with goroutine-ID maps, shallow Context copies, registry locks, or locks held across VBA/Host execution.
+
+### Execution boundary
+- [ ] This session independently read the remote log and source but did not run Go commands, edit production/test source, or run gofmt. Remote GitHub access does not provide a local checkout or Bash-capable Go execution environment; local worktree state and independent test verification remain unverified.
+- [ ] No CI/GitHub Actions results were inspected. Keep user-facing test commands as bare Go commands without shell status wrappers.
