@@ -23970,3 +23970,36 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 ### Execution boundary
 - [x] Reviewed the complete latest root log, commit diff, replacement-root test, Windows marker publisher, directory opener, and root identity helper through remote GitHub reads.
 - [ ] This environment still has no Bash-capable local checkout or Go execution facility. No source edit, gofmt, or local test execution was performed; all test outcomes above are transcribed from the user's committed log. User-facing test commands remain bare Go commands without shell status wrappers.
+
+
+## 2026-12-30 — Latest debug.log review: receipt-store replacement-root Race failure (main 8e353126)
+
+### Incoming state
+- [x] Verified `main` HEAD `8e353126b4e02d1b0600982fb7c104c63b1e96cd`, parent `c0e3f412288a540ab50564c52ac8178b00526a27`.
+- [x] Incoming commit changes only root `debug.log` (28 additions, 28 deletions); no production/test source changes. Recursive root-tree check shows `debug.log` is the only root `debug*.log`.
+- [x] Read the latest full `debug.log`; it pulls the preceding plan-only commit `c0e3f412` before recording fresh test runs.
+
+### Current test evidence
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed (root 21.505s, interpreter 1.475s, runtime 2.332s, others passed).
+- [ ] `go test -race -timeout=60s`: exit 1; now fails `TestFileMutationReceiptStoreRejectsBackingDirectoryReplacedByDirectory` at `host_argument_test.go:21154`: `Load accepted replacement directory: govba: mutation receipt not found`.
+- [ ] `go vet ./...`: exit 1; the log still lists Windows Automation `possible misuse of unsafe.Pointer` diagnostics (197 in the preceding full diagnostic inventory; this run retains the diagnostic set).
+- [ ] The previous run's marker-publisher failure is no longer in the new Race output, but this is not proof the marker bug is fixed: the current root Race run fails earlier/on a separate root-identity regression. No focused Class-construction Race result appears in this log.
+
+### Receipt-store failure — source path confirmed
+- [x] Re-read `TestFileMutationReceiptStoreRejectsBackingDirectoryReplacedByDirectory`: opens a receipt store, removes its backing directory, creates a replacement directory at the same path with a sentinel, then requires Load and Save to reject it without changing the replacement.
+- [x] Re-read `OpenFileHostArgumentTransactionMutationReceiptStore`: captures only `os.FileInfo` (`rootIdentity`) after canonicalizing the path; it does not retain an open directory handle for the store lifetime.
+- [x] Re-read `validateRoot`: it performs `os.Lstat(s.root)` and compares the current path entry using `os.SameFile(s.rootIdentity, info)`. On the user's Windows test environment, this identity comparison accepted the replacement directory, allowing Load to proceed to the empty journal and return the misleading `ErrHostArgumentTransactionMutationReceiptNotFound`.
+- [ ] The log does not expose native file IDs or creation timestamps for this receipt-root case; do not claim a specific ID-reuse mechanism as proven.
+- [ ] Fix the root identity model consistently: retain a pinned directory handle at store construction (or an equivalent OS-specific stable identity token that survives pathname replacement), route receipt journal enumeration/read/publication/sync through that pinned directory, and preserve typed `ErrHostArgumentTransactionStoreRootReplaced` when the configured path no longer names it. Define Close/ownership and concurrent operation semantics before adding handles.
+- [ ] Revisit the prior recovery-lease marker publisher issue as a separate consumer of the same root-pinning design. Avoid per-operation path reopen plus stale FileInfo as the security boundary. Keep replacement sentinel/empty-directory invariants; do not weaken tests.
+
+### Next gates
+1. Inventory all file-backed transaction stores that capture root `FileInfo` but reopen by pathname; design a shared, explicit pinned-root abstraction with platform-specific operations and clear ownership.
+2. Migrate receipt store first (current failing regression), then recovery lease marker publisher and other stores as needed; ensure reads, directory listing, hard-link publication, deletion, and sync use the pinned root.
+3. Add tests for removal/recreation, rename/replacement, symlink substitution, concurrent operations, and close behavior. Require typed root-replaced errors and prove replacement contents remain untouched.
+4. Re-run the focused receipt replacement test repeatedly, root Race, marker replacement stress, and fresh full suite. Keep the Class execution-binding Race work as a separate P1.
+5. Audit Windows Automation unsafe-pointer diagnostics individually; do not suppress them wholesale.
+
+### Execution boundary
+- [x] Reviewed current debug log, main commit metadata/diff, receipt-store constructor/identity validation, and exact failing test through remote GitHub reads.
+- [ ] No Bash-capable local checkout or Go execution is available in this environment; no source patch, gofmt, or local test execution was performed in this round. All test outcomes above are from the committed user log only.
