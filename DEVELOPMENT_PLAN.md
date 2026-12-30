@@ -23486,3 +23486,31 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 4. Require the focused 100-count Race regression to exit 0 with zero race warnings, then run fresh interpreter Race and `go test ./... -count=1 -timeout=300s`.
 5. Continue the independent audit of the 197 vet diagnostics.
 - [ ] This assistant environment has remote GitHub file operations but no Bash-capable checkout or Go execution facility. No production/test source edit, gofmt, or local test execution is claimed in this review.
+
+
+## 2026-12-30 — Recheck root debug.log at main 59bf082823aeb16505e91422757f4b5d93d170c0
+
+### Repository and log evidence
+- [x] Reviewed remote `main` HEAD `59bf082823aeb16505e91422757f4b5d93d170c0` (`debug test`). The commit diff changes only root `debug.log`; no production or test source changed.
+- [x] Root listing contains exactly one `debug*.log`: `debug.log`, 35,431 bytes, blob SHA `6174616053b2a64261176ab5be6a47cb390397ca`.
+- [x] The log's `git pull` fast-forwarded from `711c6deaf` to `107cbb7ab`, not to the current log-only HEAD `59bf08282`. The test checkout included the preceding plan update but was not synchronized to this latest log-only commit.
+- [x] This review operated on `main` only. No other branch was created, checked out, or modified; CI/Actions were not consulted.
+
+### Latest debug.log command results
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0. All 11 packages passed with fresh, non-cached results: root 27.618s; ast 2.367s; interpreter 3.769s; lexer 2.116s; parser 2.127s; project 2.382s; runtime 4.469s; semantic 2.540s; source 2.279s; token 2.222s; typelib 2.648s.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation production and test files. Keep this audit separate from the Class race and do not blanket-suppress.
+- [ ] `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -timeout=180s`: exit 1. The log contains 7 `WARNING: DATA RACE` blocks and failing output for `TestReferencedClassLookupSynchronizesWithRegistration`; the requested 100-count Race gate remains unmet.
+- [ ] The focused Race command remains a blocker even though the fresh full suite passes.
+
+### Confirmed Class-construction race status
+- [x] Race stacks again identify concurrent reads/writes in `internal/interpreter/class_runtime.go` within `newClassInstanceDefinition` at lines 1931–1932, with deferred restoration at line 1935. The competing path is `newReferencedClassInstanceInTarget` in `project_execution.go:532`, called by `TestReferencedClassLookupSynchronizesWithRegistration` at `class_runtime_test.go:303–307`.
+- [x] This latest commit changes only `debug.log`; no Class runtime fix or new regression test is present in the commit.
+- [ ] P1 remains open. Isolate invocation-scoped execution bindings while retaining the original Context's lifecycle admission, cleanup registries, synchronization, and resource ownership. Avoid a shallow Context copy or a coarse lock held across reentrant Host/VBA callbacks.
+
+### Next implementation and validation gate
+1. In a Bash-capable checkout of current `main`, trace reads/writes of `Variables`, `Options`, and related invocation-scoped state along field initialization, type/array-bound resolution, nested construction, `Class_Initialize`, Host callbacks, and rollback.
+2. Implement scoped execution-state isolation without copying or transferring Context lifecycle, cleanup, or resource ownership.
+3. Extend `internal/interpreter/class_runtime_test.go` for concurrent construction, nested construction, Host callback reentrancy, and failure/rollback.
+4. Require the focused 100-count Race regression to exit 0 with zero race warnings, then run fresh interpreter Race and `go test ./... -count=1 -timeout=300s`.
+5. Continue the independent audit of the 197 vet diagnostics.
+- [ ] This assistant environment has remote GitHub file operations but no Bash-capable checkout or Go execution facility. No production/test source edit, gofmt, or local test execution is claimed in this review.
