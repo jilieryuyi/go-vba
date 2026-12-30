@@ -6,11 +6,26 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   38f555915..a39e699e9  main       -> origin/main
-Updating 38f555915..a39e699e9
+   65a585031..11bb0f80b  main       -> origin/main
+Updating 65a585031..11bb0f80b
 Fast-forward
- DEVELOPMENT_PLAN.md | 25 +++++++++++++++++++++++++
- 1 file changed, 25 insertions(+)
+ DEVELOPMENT_PLAN.md | 23 +++++++++++++++++++++++
+ 1 file changed, 23 insertions(+)
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test ./... -timeout=300s =====
+ok  	github.com/jilieryuyi/go-vba	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/ast	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/lexer	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/parser	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/project	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/source	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/token	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/typelib	(cached)
 
 ===== exit 0 =====
 
@@ -214,18 +229,3 @@ internal\runtime\automation_typelib_native_windows_test.go:52:15: possible misus
 internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misuse of unsafe.Pointer
 
 ===== exit 1 =====
-
-===== C:\Program Files\Git\bin\bash.exe -c go test ./... -timeout=300s =====
-ok  	github.com/jilieryuyi/go-vba	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/ast	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/interpreter	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/lexer	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/parser	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/project	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/semantic	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/source	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/token	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/typelib	(cached)
-
-===== exit 0 =====
