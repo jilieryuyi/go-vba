@@ -23889,3 +23889,30 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 ### Execution boundary
 - [x] Reviewed the latest log, commit diff, root-identity helper, marker publisher, Windows directory implementation, and receipt store via remote GitHub reads.
 - [ ] This environment has no Bash-capable checkout or Go execution facility. No production/test source edit, gofmt, or local test execution was performed in this round; outcomes above are transcribed from the user's committed log.
+
+
+## 2026-12-30 — Windows replacement-root stress recovered; vet and Class Race remain (main 85e1c66ac6)
+
+### Incoming commit and log
+- [x] Verified `main` HEAD `85e1c66ac61411a28151fcfd268f54739373ade2`, parent `76360ce869b127a4963c4f2920f24f59b0874bf0`.
+- [x] Incoming commit changes only root `debug.log`; no production or test source changed. The root contains one matching log, `debug.log` (20,963 bytes; blob SHA `480f7d42cd64931479b3ad4759b27e2d7c79729f`).
+- [x] The log shows the user's checkout pulled the preceding plan-only commit `76360ce` before running tests. No CI/Actions data was accessed.
+
+### Latest debug.log outcomes
+- [x] `go test -race -timeout=60s`: exit 0; root package passed (35.862s).
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed with fresh results (root 20.858s; ast 0.057s; interpreter 1.411s; lexer 0.048s; parser 0.059s; project 0.061s; runtime 2.238s; semantic 0.214s; source 0.047s; token 0.042s; typelib 0.516s).
+- [x] `go test -race -run '^TestRecoveryLeaseMarkerPublishRejectsReplacementRoot$' -count=100 -timeout=180s`: exit 0; PASS, 100 repetitions completed in 2.009s. This is a positive stress result after the prior run failed, but one passing batch does not yet establish the root-identity contract across all filesystems and store operations.
+- [x] `go vet`: exit 0.
+- [ ] `go vet ./...`: exit 1 with 197 Windows Automation `possible misuse of unsafe.Pointer` diagnostics. Keep the diagnostics open and audit individual call sites; do not blanket-suppress.
+- [ ] No focused Class-construction Race test appears in the log. The Class P1 remains open and unverified.
+
+### Assessment and next gates
+1. Record the marker publisher 100-count pass as recovered stress evidence, not as proof that all replacement-root paths are fixed. The mutation receipt store's `validateRoot` still requires a separate focused 100-count replacement test with an assertion for `ErrHostArgumentTransactionStoreRootReplaced` and an untouched replacement directory.
+2. Run the focused Class stress test independently: `go test -race ./internal/interpreter -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -timeout=180s`. Require exit 0 and zero race warnings; root-package Race success does not cover this test.
+3. Continue auditing the 197 Windows Automation vet diagnostics by native pointer ownership/lifetime and conversion semantics, not by suppressing the analyzer globally.
+4. After the receipt replacement and Class Race gates, run fresh root Race and `go test ./... -count=1 -timeout=300s`.
+5. Keep user-facing test commands as bare Go commands without shell exit-code wrappers.
+
+### Execution boundary
+- [x] Reviewed current main, incoming commit diff, and complete root `debug.log` via remote GitHub reads.
+- [ ] No production/test source edit, gofmt, or local Go execution was performed in this review. Test outcomes above are transcribed from the user's committed log.
