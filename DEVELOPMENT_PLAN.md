@@ -23514,3 +23514,31 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 4. Require the focused 100-count Race regression to exit 0 with zero race warnings, then run fresh interpreter Race and `go test ./... -count=1 -timeout=300s`.
 5. Continue the independent audit of the 197 vet diagnostics.
 - [ ] This assistant environment has remote GitHub file operations but no Bash-capable checkout or Go execution facility. No production/test source edit, gofmt, or local test execution is claimed in this review.
+
+
+## 2026-12-30 — Recheck root debug.log at main 10d1983a7d3c2ab5f0c623a4e59c446d07f413ba
+
+### Repository and log evidence
+- [x] Reviewed current remote `main` HEAD `10d1983a7d3c2ab5f0c623a4e59c446d07f413ba` (`debug test`), parent `3cd87cb639e563c1ae19089b96932f40ef338000`. Its only changed file is root `debug.log`; no production or test source changed.
+- [x] Root contains one matching log, `debug.log` (35,435 bytes; blob SHA `048a62e31e4c98ebb148553ed545ea0e8d95a5f9`).
+- [x] The log records `git pull` from `59bf08282` to `3cd87cb63`, which brought in the preceding `DEVELOPMENT_PLAN.md` update. This test checkout is therefore based on the prior plan commit, not on the current log-only HEAD.
+- [x] Only `main` was reviewed/updated. No other branch was created or modified; CI/Actions were not consulted.
+
+### Latest debug.log command results
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0. All 11 packages passed with fresh, non-cached results: root 27.636s; ast 2.412s; interpreter 3.686s; lexer 2.158s; parser 2.273s; project 2.388s; runtime 4.522s; semantic 2.550s; source 0.056s; token 2.153s; typelib 2.746s.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics. Keep this separate from the Class race and audit individual Windows Automation sites; do not blanket-suppress.
+- [ ] `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -timeout=180s`: exit 1 with 7 `WARNING: DATA RACE` blocks and test failure. The 100-count Race gate remains unmet.
+- [ ] Full-suite success does not establish Race safety.
+
+### Confirmed Class-construction race status
+- [x] Race traces again show conflicting accesses in `newClassInstanceDefinition` at `class_runtime.go:1931–1932` and deferred restoration at line 1935. The call path is `newReferencedClassInstanceInTarget` at `project_execution.go:532`, exercised by `TestReferencedClassLookupSynchronizesWithRegistration` at `class_runtime_test.go:303–307`.
+- [x] Current implementation still replaces shared `c.Variables` and `c.Options` with instance-specific values, then restores them in a defer. The test still launches 12 concurrent workers, each performing 100 lookups; it has not been expanded to cover nested construction, Host callback reentrancy, or rollback interactions.
+- [ ] P1 remains open. Isolate invocation-scoped execution bindings while retaining the original Context lifecycle, cleanup registries, synchronization, and resource ownership. Do not use a shallow Context copy or hold a coarse lock across reentrant callbacks.
+
+### Next implementation and validation gate
+1. In a Bash-capable checkout of current `main`, trace every read/write of `Variables`, `Options`, and related invocation-scoped state across field initialization, type/array-bound resolution, nested construction, `Class_Initialize`, Host callbacks, and rollback.
+2. Implement scoped execution-state isolation without copying/transferring Context lifecycle, cleanup registries, or resource ownership.
+3. Add focused regression coverage for concurrent construction, nested construction, callback reentrancy, and failure/rollback in `internal/interpreter/class_runtime_test.go`.
+4. Require the focused 100-count Race test to exit 0 with zero race warnings; then run fresh interpreter Race and `go test ./... -count=1 -timeout=300s`.
+5. Continue the independent audit of the 197 vet diagnostics.
+- [ ] This environment provides remote GitHub file operations but no Bash-capable checkout or Go execution facility. No production/test source edit, gofmt, or local test execution is claimed in this review.
