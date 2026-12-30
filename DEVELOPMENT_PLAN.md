@@ -23818,3 +23818,38 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 ### Execution boundary
 - [x] Reviewed the latest log and relevant Windows source/test files through remote GitHub reads.
 - [ ] This environment has no Bash-capable checkout or Go execution facility. No production/test source edit, gofmt, or local test execution was performed; all test outcomes above are transcribed from the user's committed `debug.log`.
+
+
+## 2026-12-30 — Follow-up Windows replacement-root regression (main 1e165e0a5)
+
+### Incoming log and commit
+- [x] Verified `main` at `1e165e0a5ffd7f57f6ec027fb7cfb71648d0045b`; the commit changes only the root `debug.log` relative to `efd02958170be8a2a99af431a7577557b5e7aa89` (the user's tested checkout pulls the prior plan-only commit).
+- [x] Read root `debug.log` (21,595 bytes; blob SHA `8817b92429df499d6308f24ed9770ffef3abfd41`). No CI/Actions content was accessed.
+
+### Test outcomes from the log
+- [x] `go vet`: exit 0.
+- [x] `go test -timeout=60s`: exit 0 (20.766s).
+- [ ] `go test ./... -count=1 -timeout=300s`: exit 1. Root package failed `TestFileMutationReceiptStoreRejectsBackingDirectoryReplacedByDirectory` at `host_argument_test.go:21154`: `Load accepted replacement directory: govba: mutation receipt not found`. All other listed packages passed.
+- [x] `go test -race -timeout=60s`: exit 0 (37.091s).
+- [ ] `go test -race -run '^TestRecoveryLeaseMarkerPublishRejectsReplacementRoot$' -count=100 -timeout=180s`: exit 1; two reproductions report `publisher accepted replacement root` at `host_argument_test.go:22833`.
+- [ ] `go vet ./...`: exit 1 with 197 Windows Automation `possible misuse of unsafe.Pointer` diagnostics.
+- [ ] No focused Class constructor Race test was run; the Class P1 remains open.
+
+### Cross-path source inspection
+- [x] Inspected `host_argument_transaction_mutation_receipt_store.go`. `FileHostArgumentTransactionMutationReceiptStore.validateRoot` uses `os.Lstat(s.root)` plus `os.SameFile(s.rootIdentity, info)`; when replacement identity passes that check, `versions` lists the replacement directory and `Load` can return the misleading `ErrHostArgumentTransactionMutationReceiptNotFound` instead of `ErrHostArgumentTransactionStoreRootReplaced`.
+- [x] Inspected Windows directory opener. `sameWindowsTransactionStoreDirectoryIdentity` combines `os.SameFile` with `Win32FileAttributeData.CreationTime`; this guard is used when opening a directory handle, but the mutation receipt store's own `validateRoot` does not call it.
+- [x] The focused marker publisher reaches `openHostArgumentTransactionStoreDirectory`; despite the Windows identity guard, the user's 100-count run still reproduced acceptance twice. The exact native identity values and filesystem behavior are absent from the log, so the root cause of this remaining publisher failure is not established.
+- [ ] Do not infer that adding the Windows helper to receipt `validateRoot` alone resolves the publisher issue. The shared failure suggests a stronger lifetime-pinned directory identity/handle design may be required. Investigate retaining the originally opened directory handle and performing all child namespace operations relative to that pinned object, with careful Close/ownership semantics; do not rely only on pathname re-open plus recyclable metadata.
+- [ ] Add tests that separately assert the expected typed root-replaced error and that the replacement directory remains completely unmodified. Do not reinterpret `ErrHostArgumentTransactionMutationReceiptNotFound` as successful rejection.
+- [ ] Capture original and replacement native directory metadata (volume serial, file index, creation time, and handle identity) on the failing Windows filesystem before selecting the final identity strategy.
+
+### Next gates
+1. Fix the shared Windows directory-root identity contract across marker publication and mutation-receipt Load/Save paths.
+2. Run the marker replacement test with `-count=100`, the receipt replacement test with `-count=100`, root Race, and full suite; require all to pass.
+3. Independently continue invocation-scoped Class execution bindings and run the focused Class Race stress test; do not infer its status from root Race.
+4. Audit the 197 vet diagnostics per call site; no blanket suppression.
+5. User-facing test commands remain bare Go commands without shell exit-code wrappers.
+
+### Execution boundary
+- [x] Reviewed log and relevant source through remote GitHub reads.
+- [ ] No local Go checkout/execution was available to this assistant. No source change, gofmt, or test execution was performed; test results above are from the user's committed log.
