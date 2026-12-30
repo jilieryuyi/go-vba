@@ -23086,3 +23086,28 @@ After the scoped state migration, rerun the focused Race test 100 times with zer
 ### Required next validation
 
 After a coherent per-invocation state-frame migration, run the focused Class race regression 100 times with zero race warnings, then fresh interpreter Race tests and the relevant package/full test suites. Test commands must remain bare Go commands without shell status wrappers. CI/Actions remain excluded.
+
+
+## 2026-12-30 — Reconcile latest debug.log: repeated Class construction Race
+
+### Latest root log
+
+- [x] Enumerated the root directory through the GitHub contents API: exactly one matching file, `debug.log` (48,185 bytes; blob SHA `135c4a5c8e89a575f667a5c612f0f60142632900`). No `debug1.log` / additional `debug*.log` files are present.
+- [x] Current `main` HEAD is `38f55591512ca88d8d8eb99fd97a5bff41c076f3` (`debug test`); the commit changes `debug.log` only. The log's pull fast-forwards local `main` from `671d90ea9` to `7b603c453`, the preceding plan-only commit. No production or test source change was pulled.
+- [x] The log runs `go vet ./...`, which exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics.
+- [x] The focused command `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s` exits 1. The log contains 98 PASS, 2 FAIL, and 7 `WARNING: DATA RACE` reports. The reports again identify overlapping reads/writes in `newClassInstanceDefinition` at `class_runtime.go:1931-1935`.
+- [ ] This log contains no `go test ./...` invocation; do not infer a fresh full-suite result from earlier logs.
+
+### Source and implementation disposition
+
+- [x] Re-fetched `class_runtime.go`, `context.go`, and `project_execution.go`. The constructor still swaps shared `EvaluationContext.Variables` / `Options` and restores them in a defer. The source blobs remain unchanged from the preceding review: `class_runtime.go` `4b9994e36692fb141c7fb120011d3fd0899241b8`, `context.go` `821def2729d3df792cb1adb08910043621047314`.
+- [x] Confirmed the Context combines ordinary execution cursors and mutable procedure/module state with mutexes, atomic lifecycle counters, cleanup registries, project references, and owner-context resource tracking. Copying the whole Context would copy or alias synchronization/lifecycle state incorrectly.
+- [ ] P1 Class Race remains the active blocker. Implement a coherent scoped execution-state abstraction rather than only changing the two constructor assignments. The isolated state must cover field/type resolution, array-bound evaluation, As New creation, initializer execution, bound member invocation, and nested/reentrant execution while leaving resource registration and cleanup ownership attached to the original Context.
+- [ ] Do not hold a coarse Context lock across VBA or Host callbacks; reentrancy can deadlock. Do not use a shallow Context copy.
+- [ ] Keep the 197 vet diagnostics as a separate provenance/lifetime audit; no blanket suppression.
+
+### Validation boundary
+
+- [x] The assistant environment has GitHub remote access but no project Bash checkout. No Go tests, gofmt, vet, or cross-build were executed by the assistant; no source fix is claimed.
+- [ ] After implementation, require the focused 100-run Race command to finish with zero race warnings, then run fresh interpreter Race tests and relevant package/full-suite tests. Keep commands as bare Go commands without shell status wrappers.
+- [ ] Continue development only on `main`; do not inspect CI/Actions as validation evidence.
