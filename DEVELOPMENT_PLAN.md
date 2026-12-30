@@ -1,3 +1,34 @@
+## 2026-12-31 — Reconcile latest debug.log and repeated Class Race reproduction (main 826b06c)
+
+### Repository and incoming test batch
+- [x] Confirmed the development branch remains `main`; latest incoming commit is `826b06cd1789a914914de39c1c5acac4ec2a2ed8` (`debug test`), following plan commit `87b564deabf2f0626eb29eed4b089445496ba128`. Branch lookup returns only `main`; no other branch was created or modified.
+- [x] Read the root `debug.log` (blob `3aa603934aaebdc404d44d2e9f9e89b85141bcdf`, 48,271 bytes). It is the only root file matching `debug*.log`.
+- [x] Incoming commit modifies only `debug.log`; no production or test source changed in this test batch.
+- [x] Re-read `newClassInstanceDefinition` at `internal/interpreter/class_runtime.go:1900-1960`: it still swaps shared `c.Variables` and `c.Options` and restores them in a defer. No source-level fix has landed.
+
+### Test results recorded in latest root debug.log
+- [x] `go test ./... -count=1 -timeout=300s`: recorded exit 0; all 11 packages passed (root 22.382s, interpreter 1.426s, runtime 2.234s; remaining packages also report `ok`).
+- [ ] `go test -race ./internal/interpreter -timeout=300s`: recorded exit 1; six `WARNING: DATA RACE` reports and failure in `TestReferencedClassLookupSynchronizesWithRegistration`. Traces point to `class_runtime.go:1931-1935`, called through `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] `go vet ./...`: recorded exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation code/tests. Keep this audit independent and review each conversion; do not blanket-suppress diagnostics.
+- [x] Bare `go vet`: recorded exit 0.
+- [ ] `go test -race ./internal/interpreter -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -timeout=180s`: recorded exit 1; the log contains 13 Race Detector warnings across the interpreter Race suite and focused 100-count run, with repeated focused test failures. The shared binding swap and deferred restoration remain the concrete root cause indicated by stacks.
+- [ ] No fresh subsystem Race gates for Staging Writer, File Mutation Receipt Store, or Recovery Marker are present; keep them open.
+
+### P008 and next implementation gate
+- [ ] **P008 — Isolate Class construction execution bindings** remains P1 / in progress / 15%; this incoming commit contains only test-log changes, so no implementation progress is claimed.
+- [ ] Implement invocation-scoped bindings instead of mutating shared `EvaluationContext.Variables/Options`. Preserve Context-scoped operation admission, cleanup dependencies, registries, and owned-resource tracking.
+- [ ] Map all binding consumers before changing the design: Class construction and method invocation, optional class-procedure argument binding, module declaration staging, `ExecuteModule`, and project procedure activation. Explicitly account for nested calls and `Class_Initialize` Host callback re-entry.
+- [ ] Preserve rollback after errors/panics, restoration of caller execution state, and Context.Close admission. Do not use goroutine-ID maps, shallow Context copies, or broad locks across VBA/Host callbacks.
+- [ ] Add/extend tests in existing interpreter test files; require focused `-count=100` Race success, full interpreter Race success, and full package suite success before closing P008.
+- [ ] Keep P001–P007 and root-identity / unsafe.Pointer audits open. Progress snapshot remains 8 active tasks, 0 completed; P001–P007: 40%, 80%, 80%, 93%, 45%, 25%, 25%; P008: 15%; mean 50.4%.
+
+### Execution boundary
+- [x] Reviewed remote `main`, root log, incoming commit diff, and the current constructor implementation. No CI/Actions information was accessed.
+- [ ] No Go command was independently run and no production/test source was modified in this iteration. Outcomes above are transcribed from the committed root `debug.log`. The previous local clone attempt failed because GitHub DNS resolution was unavailable; do not claim local compilation or tests.
+- [ ] Keep user-facing test commands as bare Go commands without shell status/exit-code wrappers.
+
+---
+
 ## 2026-12-31 — Reconcile latest root debug.log (main d52b488)
 
 ### Repository and incoming test batch
