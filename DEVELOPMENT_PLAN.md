@@ -25061,3 +25061,25 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] P008 remains P1 / in progress / 15%; no implementation progress is claimed from a log-only commit.
 - [ ] This session did not independently execute Go commands, modify production/test source, or run gofmt. Test outcomes above are recorded-log results, not independently reproduced. Remote GitHub access does not supply a local checkout or Bash-capable Go execution environment.
 - [ ] No CI/GitHub Actions results were inspected. Keep test commands in user-facing instructions as bare Go commands without shell status wrappers.
+
+
+
+## 2026-12-31 — Reconcile latest debug.log (main 04c6294); Race verification omitted
+
+### Repository and log
+- [x] Rechecked remote `main`; latest HEAD is `04c62946a9092eb4c7dd47eaaa1e37b94a295485` (`debug test`). Its commit diff changes only the root `debug.log`; no production or test source changed.
+- [x] Root contains exactly one `debug*.log`: `debug.log`, blob `f393d27c91fb354645ebd034a357fadcb42c4675`, 21,325 bytes / 251 lines. Read the complete log.
+- [x] Log setup records `git checkout .` and fast-forward pull from `069ee7084` to `046fe7bbb`; that pull updates only `DEVELOPMENT_PLAN.md`.
+
+### Recorded verification results
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages pass (root 20.284s, interpreter 1.395s, runtime 2.209s).
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages pass from cache.
+- [ ] No `go test -race` command appears in this log. This round therefore provides no new Race Detector result and does not establish that the constructor race is fixed.
+- [ ] No focused Race `-count=100` result is present.
+- [ ] `go vet ./...`: exit 1 with 197 Windows Automation `possible misuse of unsafe.Pointer` diagnostics. Bare `go vet`: exit 0; this is not equivalent to the full-package command.
+
+### P008 status and execution boundary
+- [ ] Re-read current `class_runtime.go` lines 1931-1935: the constructor still snapshots Context-wide `c.Variables`/`c.Options`, replaces them with instance bindings/options, and restores them in a defer. The known shared-state race root cause remains in source.
+- [ ] P008 remains P1 / in progress / 15%; no implementation progress is claimed from this log-only commit.
+- [ ] No production/test source edit, gofmt, or Go command was independently run in this session; outcomes above are transcribed from the committed log. Remote GitHub access does not provide a local checkout or Bash-capable Go execution environment.
+- [ ] No CI/GitHub Actions results were inspected. Keep user-facing test commands as bare Go commands without shell status wrappers.
