@@ -22786,3 +22786,40 @@ go test . -run '^TestMutationExecutorRetainsApplyingAfterDefinitiveNoEffectAndRe
 
 - This round performed remote source and plan inspection only. No local checkout or Bash execution environment is exposed through the available repository connection; no Go tests, Race Detector, or vet command was run. No production/test source change is claimed.
 - Next, obtain the new test log and then implement the isolated construction-frame design with regression coverage in the existing Class runtime test file. Keep the independent WAL, Staging, Windows cleanup, and unsafe.Pointer investigations open; this unchanged log supplies no new evidence about them.
+
+
+## 2026-12-30 — Reconcile latest debug.log; preserve Class construction Race as the active P1
+
+### Repository and log verification
+
+- [x] Confirmed remote branch search returns only `main`; all inspection and this plan update target `main`.
+- [x] Read the current root `debug.log`, blob SHA `f60b65a287b82801a52abc86744d3e56c961df44` (20,401 characters). The log contains one matching artifact; no separate `debug1.log`–`debug5.log` evidence was supplied in this snapshot.
+- [x] The log records `git checkout .` and `git pull` as exit 0; pull reports `Already up to date.`.
+- [x] `go test ./... -timeout=300s` exits 0 and reports all 11 packages as `(cached)`. Record this as a successful cached result only; it is not a fresh execution and does not revalidate the focused Race regression.
+- [x] Bare `go vet` exits 0, while `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics across Windows Automation production and test files. Keep these as separate commands/results; do not infer that the repository-wide vet passed.
+- [x] The current log does not run the focused Class-construction Race test, WAL mixed-concurrency reproduction, or staging hard-link publication reproduction. No new evidence changes their previous status.
+
+### Class-construction Race source audit
+
+- [x] Re-read `newClassInstanceDefinition` in `internal/interpreter/class_runtime.go`. It still swaps shared `EvaluationContext.Variables` and `EvaluationContext.Options` before class field initialization and restores them in a defer.
+- [x] Confirmed the class member invocation path in `classInstance.invokeBoundWithTerminationPermitCleanupLease` independently swaps `Variables`, `Options`, procedure maps, module/declaration scope, and `currentObject` on the same shared Context. This makes a constructor-only mutex insufficient and risks Host/VBA callback reentrancy if a coarse lock is held across the initializer.
+- [x] Confirmed the existing execution-frame abstraction in `internal/interpreter/execution_frame.go` currently owns statement/control-flow cursors, not the full evaluation environment/options/module/object state. A safe correction therefore requires an explicit scoped evaluation-state frame and migration of the constructor/initializer/member invocation paths and their context-dependent helpers; shallow-copying `EvaluationContext` is unsafe because it contains mutexes, atomics, lifecycle counters, and resource registries.
+- [x] Existing Class regressions remain consolidated in `internal/interpreter/class_runtime_test.go`; extend that file rather than adding one-test files.
+- [ ] P1 Class-construction Race remains open (no source/test change in this iteration). Implement per-invocation evaluation state without mutating shared Context cursors, preserve nested class construction, field declaration/type resolution, Class_Initialize, rollback/retry, Context cleanup ownership, and Host callback reentrancy. Do not hold a coarse Context lock across callbacks and do not weaken the Race test.
+- [ ] After implementation, run the focused Race regression at least 100 iterations with zero warnings, then the interpreter package Race suite and relevant normal tests.
+
+### Other open work
+
+- [ ] P1 staging cross-process hard-link publication stall: reproduce `TestFileStagingStoreRejectsConcurrentProcessWriter` alone and isolate the Windows filesystem syscall stall. Preserve atomic no-replace publication and writer-lease fencing.
+- [ ] P1 WAL Append/CompactCheckpoint intermittent concurrency stall: continue lock-order and full-suite-order investigation; focused isolation passing once is not sufficient.
+- [ ] P2 Windows Automation vet diagnostics: audit by pointer provenance, ABI boundary, and lifetime; no global suppression or mechanical rewrite.
+
+### Validation boundary and next action
+
+- This iteration used the GitHub repository connection to inspect remote `main` and the user-published log. No local checkout or Bash execution environment was available, so no Go test, Race Detector, or vet command was run by the assistant in this iteration.
+- The latest full-suite result is cached; the Class Race is not revalidated by it.
+- CI/Actions are intentionally excluded.
+- Next user-side Bash command (focused Race gate):
+  ```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+  ```
