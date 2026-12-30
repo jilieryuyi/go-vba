@@ -23916,3 +23916,23 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 ### Execution boundary
 - [x] Reviewed current main, incoming commit diff, and complete root `debug.log` via remote GitHub reads.
 - [ ] No production/test source edit, gofmt, or local Go execution was performed in this review. Test outcomes above are transcribed from the user's committed log.
+
+
+## 2026-12-30 — Follow-up execution-binding audit (main 54fdb42)
+
+### Current source confirmation
+- [x] Re-fetched the current main versions of class_runtime.go, project_execution.go, class_runtime_test.go, and context.go; the plan's recorded HEAD remains 54fdb422519ffe98991541cbbbe09a1313656fd7.
+- [x] Confirmed newClassInstanceDefinition still snapshots c.Variables/c.Options, replaces them with the instance field Environment and class options, and restores the shared fields in a defer. Constructor rollback runs before the deferred restoration completes.
+- [x] Confirmed newReferencedClassInstanceInTarget protects only the class-definition lookup with classRegistrationMu; it releases that mutex before calling the constructor. This avoids holding the registry lock across user execution, but does not isolate the constructor's mutable execution bindings.
+- [x] Confirmed the current regression launches 12 workers, each repeatedly constructing and disposing the same referenced class against one EvaluationContext; this matches the focused Race trace.
+- [x] Reconfirmed the Context combines lifecycle admission/cleanup ownership with mutable execution cursors and shared registries. A shallow Context copy or coarse lock across VBA/Host callbacks remains unsafe as a design shortcut.
+
+### Implementation decision
+- [ ] Do not apply a constructor-only mutex or speculative remote patch. The constructor reads and mutates more than the two swapped fields through helpers and initializer execution; an isolated fix must define how those helpers resolve the active invocation binding, including nested calls and callback re-entry.
+- [ ] Next implementation step: inventory every direct read/write of Variables and Options reachable from class field declaration, default/type/array-bound resolution, Class_Initialize, module staging, ExecuteModule, and project procedure binding. Then introduce an explicit scoped binding mechanism and migrate consumers as one coherent change.
+- [ ] Keep Context lifecycle admission, cleanup dependency registry, class/resource ownership, and immutable/shared registries on the original Context. Add nested-construction, callback-reentry, and rollback tests alongside the existing concurrent regression before changing P1 status.
+
+### Execution boundary
+- [x] Latest committed root debug.log evidence remains: fresh full ordinary suite passes; root-package Race passes; focused interpreter Class Race (-count=20) fails with data races at class_runtime.go:1931-1935; go vet ./... reports 197 unsafe.Pointer diagnostics.
+- [x] This execution environment exposes remote GitHub file operations but no Bash-capable local checkout. Therefore no source patch, gofmt, or local test execution was performed in this round; no local test pass is claimed.
+- [ ] Resume implementation and all validation in a Bash-capable checkout of main. Keep test commands as plain Go commands without shell exit-code wrappers.
