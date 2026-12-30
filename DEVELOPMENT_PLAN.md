@@ -22981,3 +22981,21 @@ go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronize
 - [ ] Keep all 197 vet diagnostics open for provenance/lifetime review; do not blanket-suppress them.
 - [x] Branch listing still includes `main` and `test/gosub-three-level-loop-boundaries`. No branch deletion was attempted because the available GitHub connector has no branch-delete action.
 - [x] No local Bash checkout is available to the assistant; no Go command was executed by the assistant and no source/test fix is claimed. CI/Actions remain excluded.
+
+
+## 2026-12-30 — Latest debug.log recheck: Class Race still reproducible
+
+### Log evidence
+
+- [x] Root enumeration finds exactly one `debug*.log`: `debug.log`, 48,989 bytes, blob SHA `87a3f6907e2b45975f329a92d10fa4b7e2346a50`.
+- [x] The log's pull advances local main from `31dbf12f0` to `c9d3161ae`, a documentation-only `DEVELOPMENT_PLAN.md` change. The current remote main head at inspection is `0f30594295e15c34748e8086b8900f725423d142`; no implementation or test source change is reflected in the pull.
+- [x] `go test ./... -timeout=300s` exits 0 with all 11 packages `(cached)`; this is not fresh validation. Bare `go vet` exits 0. `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics.
+- [x] Focused 100-run Race command exits 1: 98 PASS, 2 FAIL, and 7 `WARNING: DATA RACE` reports. The failure remains in `TestReferencedClassLookupSynchronizesWithRegistration`; stacks point to concurrent access/restoration in `newClassInstanceDefinition` at `class_runtime.go:1931-1935`.
+
+### Source and action status
+
+- [x] Source SHAs remain unchanged: `class_runtime.go` `4b9994e36692fb141c7fb120011d3fd0899241b8`, `context.go` `821def2729d3df792cb1adb08910043621047314`, and `class_runtime_test.go` `1955badab1196ff955ec6b982a325a9955c46a1f`. The shared `Variables` / `Options` swap remains; no scoped state frame or targeted regression coverage has landed.
+- [ ] P1 Class Race remains unresolved. Implement per-invocation evaluation-state isolation across construction and bound invocation, retaining nested/reentrant callback behavior and cleanup ownership. Do not serialize across Host/VBA callbacks with a coarse lock.
+- [ ] Keep the 197 vet diagnostics open for provenance/lifetime review; do not blanket-suppress them.
+- [x] Branch listing still includes `main` and `test/gosub-three-level-loop-boundaries`; the available connector has no branch-delete operation.
+- [x] No local Bash checkout is available to the assistant; no Go command was executed by the assistant and no source/test fix is claimed. CI/Actions remain excluded.
