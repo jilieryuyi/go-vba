@@ -10,17 +10,17 @@ Already up to date.
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./... -count=1 -timeout=300s =====
-ok  	github.com/jilieryuyi/go-vba	39.546s
-ok  	github.com/jilieryuyi/go-vba/internal/ast	0.287s
-ok  	github.com/jilieryuyi/go-vba/internal/interpreter	2.540s
-ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.159s
-ok  	github.com/jilieryuyi/go-vba/internal/parser	0.225s
-ok  	github.com/jilieryuyi/go-vba/internal/project	0.220s
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	4.422s
-ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.466s
-ok  	github.com/jilieryuyi/go-vba/internal/source	0.212s
-ok  	github.com/jilieryuyi/go-vba/internal/token	0.157s
-ok  	github.com/jilieryuyi/go-vba/internal/typelib	0.982s
+ok  	github.com/jilieryuyi/go-vba	30.448s
+ok  	github.com/jilieryuyi/go-vba/internal/ast	0.068s
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	1.411s
+ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.057s
+ok  	github.com/jilieryuyi/go-vba/internal/parser	0.074s
+ok  	github.com/jilieryuyi/go-vba/internal/project	0.071s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.185s
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.218s
+ok  	github.com/jilieryuyi/go-vba/internal/source	0.058s
+ok  	github.com/jilieryuyi/go-vba/internal/token	0.061s
+ok  	github.com/jilieryuyi/go-vba/internal/typelib	0.521s
 
 ===== exit 0 =====
 
