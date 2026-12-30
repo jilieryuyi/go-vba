@@ -6,44 +6,40 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   1e165e0a5..0d020ea6f  main       -> origin/main
-Updating 1e165e0a5..0d020ea6f
+   dcd0aa418..76360ce86  main       -> origin/main
+Updating dcd0aa418..76360ce86
 Fast-forward
- DEVELOPMENT_PLAN.md | 35 +++++++++++++++++++++
- debug.log           | 88 +++++++++++++++++++++++------------------------------
- 2 files changed, 73 insertions(+), 50 deletions(-)
+ DEVELOPMENT_PLAN.md | 36 ++++++++++++++++++++++++++++++++++++
+ 1 file changed, 36 insertions(+)
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
 PASS
-ok  	github.com/jilieryuyi/go-vba	35.611s
+ok  	github.com/jilieryuyi/go-vba	35.862s
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./... -count=1 -timeout=300s =====
-ok  	github.com/jilieryuyi/go-vba	22.387s
-ok  	github.com/jilieryuyi/go-vba/internal/ast	0.080s
-ok  	github.com/jilieryuyi/go-vba/internal/interpreter	1.474s
-ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.043s
-ok  	github.com/jilieryuyi/go-vba/internal/parser	0.100s
-ok  	github.com/jilieryuyi/go-vba/internal/project	0.052s
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.342s
-ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.252s
-ok  	github.com/jilieryuyi/go-vba/internal/source	0.082s
-ok  	github.com/jilieryuyi/go-vba/internal/token	0.039s
-ok  	github.com/jilieryuyi/go-vba/internal/typelib	0.576s
+ok  	github.com/jilieryuyi/go-vba	20.858s
+ok  	github.com/jilieryuyi/go-vba/internal/ast	0.057s
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	1.411s
+ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.048s
+ok  	github.com/jilieryuyi/go-vba/internal/parser	0.059s
+ok  	github.com/jilieryuyi/go-vba/internal/project	0.061s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.238s
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.214s
+ok  	github.com/jilieryuyi/go-vba/internal/source	0.047s
+ok  	github.com/jilieryuyi/go-vba/internal/token	0.042s
+ok  	github.com/jilieryuyi/go-vba/internal/typelib	0.516s
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -run '^TestRecoveryLeaseMarkerPublishRejectsReplacementRoot$' -count=100 -timeout=180s =====
---- FAIL: TestRecoveryLeaseMarkerPublishRejectsReplacementRoot (0.02s)
-    host_argument_test.go:22833: publisher accepted replacement root
-FAIL
-exit status 1
-FAIL	github.com/jilieryuyi/go-vba	0.953s
+PASS
+ok  	github.com/jilieryuyi/go-vba	2.009s
 
-===== exit 1 =====
+===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go vet =====
 
