@@ -24170,3 +24170,26 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 ### Execution boundary
 - [x] Reviewed the complete incoming log and verified main history/tree through remote GitHub reads.
 - [ ] This environment has no Bash-capable local checkout or Go execution facility. No source patch, gofmt, or local Go command execution was performed in this review. Results above are from the user's committed log, not execution in this session.
+
+
+## 2026-12-30 — Latest full-suite pass; vet diagnostics unchanged (main 27689d61)
+
+### Incoming state and log
+- [x] Verified main HEAD `27689d61406e3132c305f3f2e3b9a6697e99d21d`, parent `0f314743738b44a0bc2528187e744feaf63cd744`; incoming `debug test` commit changes only root `debug.log` (+15/-15).
+- [x] Read complete root `debug.log` (20,512 bytes; blob SHA `d290eaed8c51dffceab168ab877fbdb08976fd37`). Checkout fast-forwarded from `6b1d03ae2` to `0f3147437` before this test batch.
+
+### Latest test evidence
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed (root 21.708s; interpreter 1.475s; runtime 2.245s; remaining packages passed).
+- [ ] `go vet ./...`: exit 1; the same broad family of Windows Automation `possible misuse of unsafe.Pointer` diagnostics remains across production and test files.
+- [ ] No focused Race test was included in this batch. Therefore this log does not change the status of the three root-replacement regressions or Class-construction Race, whose latest focused evidence remains failing in the prior batch.
+
+### Assessment and follow-up
+- [x] Ordinary tests pass again; no new evidence resolves the focused concurrency defects.
+- [x] Incoming commit modifies only `debug.log`; no source or test implementation changed.
+- [ ] Keep pinned-root and Class invocation-binding work open. Do not treat repeated full-suite green runs as substitutes for the focused Race gates.
+- [ ] Next batch should run all four focused Race commands (Staging Writer root replacement, Receipt Store root replacement, Recovery Marker root replacement, and `TestReferencedClassLookupSynchronizesWithRegistration`) at the recorded high counts. Preserve all replacement-directory and data-race assertions.
+- [ ] Continue the Windows Automation unsafe.Pointer audit by ownership/lifetime category, not blanket suppression.
+
+### Execution boundary
+- [x] Reviewed the complete latest log and verified main history/tree using remote GitHub reads.
+- [ ] No local Bash/Go checkout is available in this session; no source patch, gofmt, or local test execution was performed. Results are from the user's committed log.
