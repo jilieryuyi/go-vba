@@ -1,3 +1,35 @@
+## 2026-12-30 — Reconcile newest Class construction race log (commit 3c1f412)
+
+### Latest repository and test-log review
+
+- [x] Rechecked the latest visible `main` history: `3c1f4120ebec8763af790f08c32812e83eca454b` (`debug test`) follows the plan-only commit `d007ef72a1bcbbaad27a2e593e9daceafa22cdd2`. No CI/Actions data was consulted.
+- [x] Read the current root `debug.log` (blob SHA `0012a763c52b3b075ba18f4f601f9342bf41f693`, 46151 characters). `debug1.log` through `debug4.log` are absent.
+- [x] `go test ./... -timeout=300s` reports all packages passing, but every package is marked `(cached)`; this is not a fresh full-suite verification.
+- [x] `go test ./internal/interpreter -race -count=1 -timeout=240s` fails in `TestReferencedClassLookupSynchronizesWithRegistration`; the log contains 12 race-warning blocks, with access stacks at `class_runtime.go:1931-1935`.
+- [x] The subsequent focused command `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=1 -v -timeout=180s` also fails with six race-warning blocks and exit 1.
+- [x] `go vet ./...` exits 1 and reports 197 `possible misuse of unsafe.Pointer` lines. This remains a separate backlog and is not changed in this pass.
+
+### Further source review
+
+- [x] Re-read `EvaluationContext`: it has atomic `activeExecutionFrames`, but the execution-frame type currently visible in this area is the statement/control-flow `executionFrame`; it does not provide an isolated per-invocation Environment/ModuleOptions binding.
+- [x] Re-read `newClassInstanceDefinition`: the constructor still swaps the shared `c.Variables` and `c.Options` for the whole declaration/initializer operation, restoring them in a defer. Field default/type metadata resolution, array-bound evaluation, WithEvents proxy creation, and `Class_Initialize` all run while those shared fields are redirected.
+- [x] Confirmed the class method invocation path also temporarily rewrites shared context cursors (`Variables`, `Options`, procedures, current module/object/declaration scope) in `invokeBoundWithTerminationPermitCleanupLease`. Any safe design must account for this broader execution-context model rather than patching only the constructor.
+- [ ] P1 remains open. Do not add a constructor-only mutex as the final fix: it would not isolate unrelated readers or reentrant Host callbacks and could serialize away required reentrancy. Trace the module runtime and expression-resolution accessors, then design a scoped execution binding that preserves nested class calls and Host reentry without copying the mutex/atomic-bearing Context.
+- [ ] Keep regression coverage in the existing `internal/interpreter/class_runtime_test.go`: concurrent construction with class field/initializer resolution, nested construction/reentrancy, and constructor rollback. Do not split one-off tests into new files.
+
+### Verification boundary and next action
+
+- This environment still has no local checkout and the prior `git clone` attempt could not resolve `github.com`; no Go test was executed here. The above results are read from the user's `debug.log`, not independently rerun.
+- No production source or test file was changed in this pass. The only repository mutation below is this progress-plan update; P1 is not marked complete.
+- Continue implementation and fresh Race validation in the user's local Bash checkout. Ignore CI/Actions as requested.
+
+Next user-side command:
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=1 -v -timeout=180s
+```
+
+---
+
 ## 2026-12-30 — Reconcile latest Class construction race log
 
 ### 仓库与日志核对
