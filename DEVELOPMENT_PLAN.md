@@ -24060,3 +24060,27 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 ### Execution boundary
 - [x] Reviewed the complete latest `debug.log`, remote main history/tree, and current plan tail.
 - [ ] This environment still has no Bash-capable local checkout or Go execution facility. No production/test source patch, gofmt, or local test execution was performed in this review; the test outcomes above are transcribed from the user's committed log. User-facing test commands must remain plain Go commands without shell status wrappers.
+
+
+## 2026-12-30 — Latest root Race run reproduces receipt-store replacement failure (main 387d36a0)
+
+### Incoming state and evidence
+- [x] Verified main HEAD `387d36a067ccc13f5fdc471a63651a38fa020202`, parent `ff82ec6148608b564313aa9850da9c135fc20e00`; incoming commit is the latest `debug test` log update.
+- [x] Recursive root tree contains only `debug.log` matching `debug*.log`; read the complete 20,872-byte log. The user's checkout fast-forwarded from `8dc5ee840` to `ff82ec614` before running tests.
+- [x] No production or test source change is recorded in the incoming log commit.
+
+### Latest test results
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed (root 21.364s; interpreter 1.414s; runtime 2.269s; remaining packages passed).
+- [ ] `go test -race -timeout=60s`: exit 1; root Race fails `TestFileMutationReceiptStoreRejectsBackingDirectoryReplacedByDirectory` at `host_argument_test.go:21154`: `Load accepted replacement directory: govba: mutation receipt not found`.
+- [ ] `go vet ./...`: exit 1; Windows Automation production and test files still emit `possible misuse of unsafe.Pointer` diagnostics.
+- [ ] This log does not contain fresh focused 100-count runs for the recovery marker or Class construction regressions. Their previous failures remain open; absence from this run is not evidence of resolution.
+
+### Assessment and next gates
+1. The fresh ordinary suite is green, but the root Race failure directly confirms the receipt-store replacement defect remains reproducible. Do not mark the shared root-identity P1 complete.
+2. Keep receipt-store and recovery-marker root identity as separate regression gates even if they share a pinned-root abstraction. Preserve typed rejection and the invariant that replacement contents remain untouched.
+3. Keep Class invocation-scoped execution bindings as an independent P1. Re-run its focused Race test after any relevant source change; this log supplies no new Class result.
+4. Continue individual unsafe-pointer lifetime/ownership review; do not blanket-suppress vet diagnostics.
+
+### Execution boundary
+- [x] Reviewed current main history/tree and the complete latest root debug log.
+- [ ] No Bash-capable local checkout or Go execution facility is available in this environment. No source patch, gofmt, or local test run was performed in this review; test results above are transcribed from the user's committed log.
