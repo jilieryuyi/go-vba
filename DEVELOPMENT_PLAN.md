@@ -25155,3 +25155,30 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 ### Execution boundary
 - [ ] No production/test source edit, gofmt, or Go command was independently run in this session; test outcomes are transcribed from the committed log. Remote GitHub access does not provide a local checkout or Bash-capable Go execution environment. Local worktree status, branch state, formatting, and independent verification remain unverified.
 - [ ] No CI/GitHub Actions results were inspected. Keep user-facing test commands as bare Go commands without shell status wrappers.
+
+
+---
+
+## 2026-12-31 — Reconcile latest debug.log (main 489c234); no Race run in this batch
+
+### Incoming repository state
+- [x] Latest incoming `main` commit: `489c234255d3246f8d3cb683dac27893225736ba` (`debug test`), parent `8454b48120c5add917a08e1e64962010559aa3a9`.
+- [x] Root enumeration found exactly one `debug*.log`: `debug.log` (21,327 bytes; blob `92435a718f99cad5021d6bdd66920dadd9545742`).
+- [x] Commit comparison (`8454b481`.. `489c234`) shows only `debug.log` changed; no production or test source changes are present.
+- [x] The log's `git pull` advances the user's local checkout from `46a98eeba` to `8454b4812`; the current remote `main` is now `489c234`. The test results in this log therefore apply to `8454b481`, not the later log-only commit.
+
+### Latest log results
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages pass (root 22.011s; interpreter 1.404s; runtime 2.199s; remaining packages pass).
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages pass from cache.
+- [ ] `go vet ./...`: exit 1 with 197 Windows Automation `possible misuse of unsafe.Pointer` diagnostics. Bare `go vet`: exit 0; it is not equivalent to the full-package command. Keep this audit separate from P008.
+- [ ] No `go test -race` command or Race Detector report appears in this log; this batch supplies no new concurrency-safety evidence.
+- [ ] No focused Race `-count=100` result is present.
+
+### P008 — invocation-state ownership
+- [x] Re-read `internal/interpreter/class_runtime.go` constructor lines 1931-1935 (blob `4b9994e36692fb141c7fb120011d3fd0899241b8`): it still replaces Context-wide `c.Variables`/`c.Options` with instance bindings/options and restores them in a defer. The known shared-state race mechanism remains present.
+- [ ] P008 remains P1 / in progress / 15%; latest incoming commit is diagnostic-log-only, so no implementation progress is claimed.
+- [ ] Continue explicit invocation-local binding/frame migration; preserve nested frame propagation, Host callback re-entry, constructor rollback, cleanup retry, lifecycle admission, and resource ownership. Do not substitute goroutine-ID maps, shallow Context copies, registry-lock workarounds, or locks held across VBA/Host execution.
+
+### Execution boundary
+- [ ] No production/test source edit, gofmt, or Go command was independently run in this session; test outcomes are transcribed from the committed log. Remote GitHub access does not provide a local checkout or Bash-capable Go execution environment. Local worktree status, branch state, formatting, and independent verification remain unverified.
+- [ ] No CI/GitHub Actions results were inspected. Keep user-facing test commands as bare Go commands without shell status wrappers.
