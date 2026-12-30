@@ -1,3 +1,40 @@
+## 2026-12-31 — Reconcile latest debug.log (main b1d8ad1); invocation-state isolation remains open
+
+### Incoming repository state
+- [x] Latest incoming `main` commit: `b1d8ad1c98ebc446b95d0d654f2332e10e8052dd` (`debug test`), parent `746ed60535f7fde3a98dc462a78aa3483a2a5417`.
+- [x] Root `debug*.log` enumeration found only `debug.log` (33,358 bytes; blob `db3065481cb119e2bccd1fb7b096449d69e4611a`).
+- [x] Incoming commit diff contains only `debug.log`; no production or test source changed.
+- [x] The log shows tests after pulling `746ed605`, so this test run still has no constructor concurrency implementation.
+- [x] Root contains exactly one `DEVELOPMENT_PLAN.md`. Remote branches remain `main` and the pre-existing `test/gosub-three-level-loop-boundaries`; this iteration only reads/writes `main`.
+
+### Latest log results
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages pass. Root 23.704s; interpreter 4.134s; runtime 4.921s; remaining packages also report `ok`.
+- [ ] `go test -race ./internal/interpreter -timeout=300s`: exit 1; `TestReferencedClassLookupSynchronizesWithRegistration` fails (7.201s), with six `WARNING: DATA RACE` reports.
+- [x] The race trace still identifies reads/writes of `EvaluationContext.Variables` and `EvaluationContext.Options` at `class_runtime.go:1931-1935`, reached through `newReferencedClassInstanceInTarget` at `project_execution.go:532`. One constructor can read the shared binding while another assigns its instance field environment/options; deferred restoration also races with concurrent constructor reads/writes.
+- [ ] `go vet ./...`: exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics, concentrated in Windows Automation implementation and tests.
+- [x] Bare `go vet`: exit 0.
+- [ ] This batch contains no focused Race `-count=100` result and no new isolated Race runs for Staging Writer, File Mutation Receipt Store, or Recovery Marker. Those results remain unknown for this revision.
+
+### P008 — invocation-state ownership: refined source map
+- [ ] P008 remains P1 / in progress / 15%; the incoming commit did not change implementation or tests.
+- [x] Reconfirmed the constructor's temporary Context binding mutation and defer restoration. The same defer owns constructor rollback, panic-safe cleanup, and retained cleanup-error behavior; any refactor must preserve these guarantees.
+- [x] Located the existing `executionFrame` in `execution_frame.go`: it owns statement streams, labels, PC, GoSub return frames, and Resume state. It is a control-flow frame, not yet a complete invocation-state container; treating it as the solution without expanding and threading its ownership would leave other shared cursors/bindings exposed.
+- [x] `EvaluationContext` declaration confirms the mixed ownership boundary: `Variables`, `Options`, `resumeState`, `executeDepth`, GoSub cursors, procedure/module/declaration/static-local pointers, `currentObject`, With/error/call stacks and `activeProjectFrame` are mutable execution state, while operation admission, cleanup queues/dependencies, class/module registries, project-reference ownership and resource tracking remain Context-owned.
+- [x] `invokePublicProcedureWithParent` in `project_execution.go` performs procedure lookup and argument-shape planning/binding before activation and passes a parent project frame; referenced-project construction calls `newClassInstanceDefinition` directly. This confirms the isolation boundary must cover both construction and procedure entry/argument binding, not only the constructor body.
+- [x] Constructor field initialization eventually invokes `instance.invoke(Class_Initialize)`; therefore nested member activation and same-Context Host callback re-entry must inherit the correct invocation context without temporarily replacing Context-global bindings.
+- [ ] Next implementation step: finish a read/write inventory for every invocation-like field across procedure activation, optional defaults, module declaration/ExecuteModule, project calls, class member calls, and callback re-entry. Then introduce an explicit invocation state/frame and thread it through all affected internal APIs. Do not shallow-copy `EvaluationContext`, use goroutine identity, or serialize across user/Host callbacks.
+- [ ] Preserve nested constructor behavior, caller-state restoration, error/panic rollback, cleanup retry, lifecycle admission/Close ordering, and project-reference parent-frame semantics.
+- [ ] Add concurrent same-Context constructor and re-entry tests, then run focused Race repeatedly before accepting the implementation.
+
+### Work performed this iteration
+- [x] Read the latest root debug log and compared the incoming commit with its parent.
+- [x] Re-read the current constructor, Context state layout, project-reference construction path, public procedure entry path, and existing control-flow frame.
+- [x] Updated this single root development plan on `main`.
+- [ ] No production/test source was changed; no Go command was independently executed in this environment. Test outcomes above are transcribed from the user-provided committed `debug.log`, not claimed as local verification.
+- [x] No CI / GitHub Actions inspection was performed.
+
+---
+
 ## 2026-12-31 — Reconcile latest debug.log (main e30ebb3); constructor binding race unchanged
 
 ### Incoming repository state
