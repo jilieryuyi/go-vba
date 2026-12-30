@@ -25268,3 +25268,35 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No local `go-vba` checkout is available in the execution environment; repository edits and Go verification cannot be performed locally in this session.
 - [x] All repository work remains targeted at `main`; no branch creation or switching. No CI inspection.
 
+
+
+---
+
+## 2026-12-31 — Reconcile latest root debug.log (main d6720cc); cached tests only
+
+### Incoming repository state
+- [x] Latest incoming `main` commit: `d6720cc464d7e82e15102b3063a537b9ecf3a9fa` (`debug test`), parent `0c577ec32f93a3cd46583b036f5bb25c75f759c8`.
+- [x] Root enumeration shows exactly one `debug*.log`: `debug.log` (20,533 bytes; blob `f07b3efaa57ee3309608cbfa2bc3094771d11c0d`).
+- [x] Incoming commit changes only `debug.log`; it records a fast-forward pull from `4c156fe1` to `0c577ec3`, with no source or test changes.
+- [x] The existing root `DEVELOPMENT_PLAN.md` already contains the previous reconciliation for `4c156fe1`; this entry appends the newer `d6720cc` observation.
+
+### Latest log results
+- [x] `go test ./... -timeout=300s`: exit 0; 11 packages report success (github.com/jilieryuyi/go-vba, github.com/jilieryuyi/go-vba/internal/ast, github.com/jilieryuyi/go-vba/internal/interpreter, github.com/jilieryuyi/go-vba/internal/lexer, github.com/jilieryuyi/go-vba/internal/parser, github.com/jilieryuyi/go-vba/internal/project, github.com/jilieryuyi/go-vba/internal/runtime, github.com/jilieryuyi/go-vba/internal/semantic, github.com/jilieryuyi/go-vba/internal/source, github.com/jilieryuyi/go-vba/internal/token, github.com/jilieryuyi/go-vba/internal/typelib), all marked `(cached)`. This is not a fresh test run.
+- [ ] `go vet ./...`: exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation implementation and tests.
+- [ ] No `go test -race` command, `WARNING: DATA RACE`, or Race Detector report appears in this log. This batch provides no new P008 concurrency evidence.
+- [x] The log's `git pull` succeeded and updated only the plan file from the previous `main` revision; no current-batch implementation or test source changes are reported.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%; no new Race evidence or implementation is present in this batch.
+- [x] Source recheck confirms `newClassInstanceDefinition` still temporarily swaps `EvaluationContext.Variables` and `Options` to constructor state and restores them in a defer.
+- [x] Referenced-project construction still calls `target.newClassInstanceDefinition(definition)`; the registry lookup mutex does not isolate the subsequent constructor execution.
+- [ ] Continue the explicit invocation-local frame migration; preserve nested parent-frame propagation, Host callback re-entry, rollback, cleanup retry, lifecycle admission, and resource ownership. Avoid goroutine-ID maps, shallow Context copies, and broad locks across VBA/Host execution.
+- [ ] Require fresh full-suite tests and focused Race repetition for same-Context construction, concurrent class methods, nested construction, callback re-entry, rollback, and caller binding restoration.
+
+### Work performed this iteration
+- [x] Read the complete root `debug.log`, counted cached package results and vet diagnostics, checked command exit statuses, and compared the incoming commit with its parent.
+- [x] Re-read the constructor mutation/restoration and referenced-class construction call path.
+- [ ] No Go command was independently executed; no production or test source was modified. No local `go-vba` checkout was found in the available workspace locations.
+- [ ] Source migration and Go verification remain blocked by the unavailable local checkout; the log results are user-provided results, not independent execution.
+- [x] Work remains targeted at `main`; no branch creation or switching. No CI inspection.
+
