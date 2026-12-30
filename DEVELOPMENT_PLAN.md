@@ -1,3 +1,31 @@
+## 2026-12-31 — Reconcile latest root debug.log (main d52b488)
+
+### Repository and incoming test batch
+- [x] Confirmed the development branch remains `main`; latest incoming commit is `d52b48801b4c4137cfcd87cee9889f40f24d1d17` (`debug test`), parent `c843a475c939b327f01762645dfc2b7a3d6dab0c`. No other branch was created or modified.
+- [x] Read the current root `debug.log` (blob `6a15498ce66f00d0b7c3f35ea8a4206c8c47c4bc`, 33,277 bytes). Root listing identifies `debug.log` as the matching log file.
+- [x] Inspected the incoming commit file list: it changes only `debug.log` (38 additions, 256 deletions); no production or test source changed in this incoming test batch.
+- [x] Rechecked `newClassInstanceDefinition` in `internal/interpreter/class_runtime.go`: it still swaps shared `c.Variables` and `c.Options` to the instance field environment/options and restores them in a defer. The known shared-context race is therefore not fixed by this incoming commit.
+
+### Test results recorded in latest root debug.log
+- [x] `go test ./... -count=1 -timeout=300s`: recorded exit 0; all 11 packages passed (root 21.433s, interpreter 1.431s, runtime 2.241s; all other listed packages also report `ok`).
+- [ ] `go test -race ./internal/interpreter -timeout=300s`: recorded exit 1; six `WARNING: DATA RACE` reports remain. `TestReferencedClassLookupSynchronizesWithRegistration` fails with `race detected during execution of test`. Traces identify reads/writes at `class_runtime.go:1931-1932` and deferred restore writes at `class_runtime.go:1935`, reached through `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] `go vet ./...`: recorded exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, concentrated in Windows Automation source and test files. Keep the audit independent; do not globally suppress the analyzer or mechanically rewrite conversions.
+- [ ] No focused repeated Race run, standalone subsystem Race gates (Staging Writer, File Mutation Receipt Store, Recovery Marker), or additional validation is recorded in this batch. These gates remain open.
+
+### P008 status and next implementation gate
+- [ ] **P008 — Isolate Class construction execution bindings** remains P1 / in progress / 15%; no progress increase is claimed because the incoming commit contains no source or test changes.
+- [ ] Replace the constructor-time shared `EvaluationContext.Variables/Options` swap with invocation-scoped execution bindings. Keep lifecycle admission, cleanup dependency registration, registries, and owned-resource tracking Context-scoped.
+- [ ] Before patching, map the full binding-consumer graph and related shared-state swap sites: Class invocation, optional class-procedure argument binding, module declaration staging, `ExecuteModule`, and project procedure activation. Preserve nested construction, `Class_Initialize` Host callback re-entry, rollback, caller binding restoration after error/panic, and Close admission.
+- [ ] Do not use goroutine-ID maps, shallow Context copies, or broad locks spanning VBA/Host callbacks. Add regressions in existing interpreter test files and require focused repeated Race, interpreter Race, then full-suite success.
+- [ ] Keep P001–P007 and the independent root-identity and unsafe.Pointer audits open. Progress snapshot remains 8 active tasks, 0 completed; P001–P007 retain 40%, 80%, 80%, 93%, 45%, 25%, 25%, P008 15%; mean implementation progress 50.4%.
+
+### Execution boundary
+- [x] Reviewed the latest remote `main`, root log, incoming commit file list, and current Class constructor implementation. No CI/Actions information was accessed.
+- [ ] This iteration did not independently run Go commands or modify production/test source. The test outcomes above are transcribed from the user's committed root `debug.log`, not represented as assistant-executed tests. Local checkout attempts in the previous iteration failed at GitHub DNS resolution; use a working local checkout before attempting a broad execution-frame refactor.
+- [ ] Keep user-facing test commands as bare Go commands without shell status/exit-code wrappers.
+
+---
+
 ## 2026-12-31 — Reconcile newest root debug.log and reopen Class invocation race (main 6cadeb4)
 
 ### Repository and incoming test batch
