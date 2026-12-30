@@ -23341,3 +23341,31 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [x] This assistant environment has remote GitHub repository access but no project Bash checkout. No Bash command, `go test`, `go test -race`, `gofmt`, or module-wide `go vet` was executed in this round. No production/test source change or fresh test pass is claimed.
 - [ ] Continue implementation only when a Bash-capable checkout of `main` is available: trace all execution-binding reads/writes, implement a scoped state frame without transferring cleanup ownership, and extend the existing `internal/interpreter/class_runtime_test.go` regression suite.
 - [ ] Require the focused 100-run Class Race regression to complete with zero race warnings, then run fresh interpreter Race tests and relevant package/full-suite tests. Keep test commands as bare Go commands; CI/Actions remain excluded.
+
+
+## 2026-12-30 — Review latest root debug.log at main c3fcdf4a22fb58c6d9f9064728cf07624bebc1c6
+
+### Repository and log evidence
+- [x] Reviewed the current remote `main` HEAD: `c3fcdf4a22fb58c6d9f9064728cf07624bebc1c6` (`debug test`). Its commit diff changes only root `debug.log`; no production or test source changed in that commit.
+- [x] Root enumeration shows one `debug*.log`: `debug.log`, 20,006 characters, blob SHA `ff01c0dd3237f28cdfaa18391ce08f6a1e31a09c`.
+- [x] Branch inventory contains `main` and the pre-existing `test/gosub-three-level-loop-boundaries`. This iteration operated on `main` only; no branch was created, checked out, or modified. CI/Actions were not consulted.
+
+### Commands recorded in debug.log
+- [x] `go vet ./...`: exit 1, with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation production and test files.
+- [x] Bare `go vet`: exit 0. This does not establish a successful module-wide vet.
+- [x] Bare `go test -timeout=60s`: exit 0; root package passed in 27.435s.
+- [ ] The log contains no `go test ./...`, no interpreter test, and no Race Detector invocation. It therefore provides no fresh full-suite or Class-concurrency Race evidence.
+- [ ] The log's `git pull` only records synchronization from `70ed2f53c` to `4d183e13d`; it does not represent the current remote HEAD `c3fcdf4a`.
+
+### Class-construction concurrency review
+- [x] Re-read `newClassInstanceDefinition` in `internal/interpreter/class_runtime.go`: it still temporarily assigns `c.Variables` and `c.Options` to instance-specific values and restores them in a defer. The source blob is unchanged at `4b9994e36692fb141c7fb120011d3fd0899241b8`.
+- [x] Re-read the `EvaluationContext` declaration in `internal/interpreter/context.go`. The shared object also owns execution cursors and bindings (including procedure/module scope, current object, With/error/call state and project frames) alongside lifecycle admission, cleanup registries, and resource ownership. Isolating only the two constructor assignments or copying the whole Context shallowly would not establish safe invocation isolation.
+- [x] Re-read `execution_frame.go`: `executionFrame` isolates statement, label, GoSub and resume cursors, not the broader context bindings used by construction and callbacks.
+- [ ] P1 Class-construction race remains open. No production or test source was changed in this round because this environment exposes remote GitHub file operations but no Bash-capable checkout or Go execution facility. No fresh test, Race, gofmt, or vet execution is claimed.
+- [ ] Keep the 197 unsafe.Pointer diagnostics as a separate audit; do not blanket-suppress them or conflate them with the Class race.
+
+### Next implementation gate
+1. Obtain a Bash-capable checkout of `main` and trace all reads/writes of the invocation-scoped `EvaluationContext` bindings before changing ownership.
+2. Introduce a scoped execution-state abstraction that preserves the original Context's lifecycle, cleanup registry, and resource ownership, including nested construction, `Class_Initialize`, and Host callback reentrancy.
+3. Extend the existing `internal/interpreter/class_runtime_test.go` with concurrent construction, type/array-bound resolution, initializer reentrancy, and rollback coverage.
+4. Require the focused 100-run Race regression to produce zero race warnings, then run fresh interpreter Race and relevant package/full tests. Keep test commands as bare Go commands without shell status wrappers.
