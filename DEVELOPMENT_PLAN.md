@@ -1,3 +1,27 @@
+## 2026-12-30 — Reconcile latest main debug.log at cda3b8a
+
+### Repository and verification evidence
+- [x] Confirmed the remote default branch is `main`; current HEAD is `cda3b8a2073622595c6132bf0b23373cb57cf6e1` (`debug test`), parent `0ae7acf0ca91edd4107493cec25e61bf6c9d3d85`.
+- [x] Reviewed the root `debug.log` (blob SHA `6c7843f836fe0abb41f1968edabdbab5619f3cee`, 59,474 characters). This is the only root `debug*.log` file in the current tree.
+- [x] The log records `git checkout .` and `git pull` as exit 0, with the pull reporting `Already up to date.`.
+- [x] The log records `go test ./... -count=1 -timeout=300s` as exit 0: the fresh full suite passed.
+- [x] The log records `go test ./internal/interpreter -race -count=1 -timeout=240s` as exit 1 and the focused 100-count command `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=180s` as exit 1. Across these two invocations the log contains 12 `WARNING: DATA RACE` blocks, with the failing test `TestReferencedClassLookupSynchronizesWithRegistration`.
+- [x] `go vet ./...` is recorded as exit 1 with the existing 197 `possible misuse of unsafe.Pointer` diagnostics. Keep this separate from the P1 Class construction race.
+- [x] CI/Actions were not consulted.
+
+### Source recheck and task status
+- [x] Re-read `newClassInstanceDefinition` around its current implementation. It still saves `c.Variables` / `c.Options`, redirects those shared Context fields to the new instance's field Environment and class options, then restores them in a defer. Field declaration and initialization execute while those shared fields are redirected.
+- [x] The regression remains in the existing `internal/interpreter/class_runtime_test.go`; do not create a separate one-off test file.
+- [ ] P1 remains open. The latest fresh full suite passing does not override the interpreter Race failures. Do not mark the concurrency task complete.
+- [ ] Do not use a constructor-only mutex, a shallow copy of `EvaluationContext`, or a coarse lock held across reentrant VBA/Host callbacks as the final fix. Continue tracing all invocation-scoped Context reads/writes and design isolated, nested/reentrant execution bindings while preserving lifecycle admission, cleanup ownership, and constructor rollback.
+- [ ] Extend the existing regression test file to cover concurrent construction, nested construction, Host callback reentrancy, and failure/rollback after the binding design is established.
+
+### Execution boundary
+- [x] This review used remote GitHub read access only. The current execution environment has no checked-out repository, so no local Bash test command, gofmt, production/test source modification, or source-code commit was performed. Test outcomes above are transcribed from the user's committed `debug.log`, not independently rerun here.
+- [ ] Next implementation must be performed in a Bash-capable checkout of current `main`; require the focused 100-count Race regression to pass with zero race warnings, then rerun interpreter Race and `go test ./... -count=1 -timeout=300s`.
+
+---
+
 ## 2026-12-30 — Recheck latest Class race test log 6b8cce23
 
 ### Repository and changed-file scope
