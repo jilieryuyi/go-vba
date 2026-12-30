@@ -22930,3 +22930,20 @@ go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronize
 
 - [x] No local Bash project checkout is available to this assistant. No Go command was executed by the assistant and no source/test fix is claimed. CI/Actions remain excluded.
 - [ ] Next validation after source migration: focused 100-run Race test with zero warnings, then fresh interpreter Race and relevant package/full suites. Test commands remain bare Go commands without shell exit-status wrappers.
+
+## 2026-12-30 — Recheck of the newest root debug.log
+
+### Latest evidence
+
+- [x] Root enumeration again finds exactly one debug*.log: debug.log, 46,918 bytes, blob SHA d73f52709a74515579c85111c46875a2cdd01fdf.
+- [x] Current main head is cafe4265f1b1698f19b2799ae8ce587b231bef48 (commit message: debug test). Its diff changes only debug.log; the pull recorded in the log fast-forwards from a09b87f8e to 048571f03, the prior plan-only commit. No implementation or regression-test source change is present.
+- [x] go test ./... -timeout=300s exits 0, but all 11 packages are reported (cached); this is not fresh validation. Bare go vet exits 0. go vet ./... exits 1 with 197 possible misuse of unsafe.Pointer diagnostics.
+- [x] Focused command go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s exits 1: 99 PASS, 1 FAIL, and 6 WARNING: DATA RACE reports. The reports again identify concurrent reads/writes and deferred restoration in newClassInstanceDefinition at class_runtime.go:1931-1935.
+
+### Source / branch disposition
+
+- [x] Source blob SHAs remain unchanged: class_runtime.go 4b9994e36692fb141c7fb120011d3fd0899241b8, context.go 821def2729d3df792cb1adb08910043621047314, and class_runtime_test.go 1955badab1196ff955ec6b982a325a9955c46a1f. The shared Context field swap is still present; no scoped evaluation-state frame or dedicated regression coverage has landed.
+- [x] Branch listing still contains main and test/gosub-three-level-loop-boundaries. No branch deletion was attempted because the available connector has no branch-delete action.
+- [ ] P1 Class Race remains unresolved. Do not treat 99/100 as a pass. Continue with the scoped per-invocation evaluation-state migration and reentrant/concurrent regression coverage described above; do not hold a coarse lock across Host/VBA callbacks.
+- [ ] Keep the 197 vet diagnostics open for provenance/lifetime review; no blanket suppression.
+- [x] No local Bash checkout is available here; no Go command was executed by the assistant and no source/test fix is claimed. CI/Actions remain excluded.
