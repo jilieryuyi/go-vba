@@ -24003,3 +24003,28 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 ### Execution boundary
 - [x] Reviewed current debug log, main commit metadata/diff, receipt-store constructor/identity validation, and exact failing test through remote GitHub reads.
 - [ ] No Bash-capable local checkout or Go execution is available in this environment; no source patch, gofmt, or local test execution was performed in this round. All test outcomes above are from the committed user log only.
+
+
+## 2026-12-30 — Latest debug.log review: full suite and root Race pass; vet remains open (main 4d92773)
+
+### Incoming state and log
+- [x] Verified main HEAD `4d92773f8467a72bad2681294b6cb28bbcdcfb0f`, parent `86119452ce8d7ae453f83e534128acd143cc3025`; incoming commit message is `debug test`.
+- [x] The incoming commit changes only root `debug.log` (25 additions, 28 deletions); recursive root-tree inspection finds `debug.log` as the sole root `debug*.log`.
+- [x] Read the complete log. The recorded checkout fast-forwarded from `8e353126b` to `86119452c` before running tests; no source or test changes are included in the incoming commit.
+
+### Latest test evidence
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed (root 21.154s; interpreter 1.409s; runtime 2.237s; remaining packages also passed).
+- [x] `go test -race -timeout=60s`: exit 0; root package passed (36.470s).
+- [ ] `go vet ./...`: exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics remain across Windows Automation production and test files. Continue call-site-by-call-site ownership/lifetime review; do not suppress diagnostics wholesale.
+- [ ] This log contains no focused receipt-store replacement-root test, no focused recovery-marker replacement-root test, and no focused Class-construction Race test. The passing root Race run therefore does not close those independent regression gates.
+
+### Assessment and next gates
+1. Record this run as a successful fresh full-suite and root-package Race baseline. It supersedes the immediately preceding run's observed receipt-store Race failure as the latest outcome, but does not prove that the replacement-root defect is fixed because the focused test was not run.
+2. Re-run `go test -race -run '^TestFileMutationReceiptStoreRejectsBackingDirectoryReplacedByDirectory$' -count=100 -timeout=180s` and `go test -race -run '^TestRecoveryLeaseMarkerPublishRejectsReplacementRoot$' -count=100 -timeout=180s`; require typed root-replaced errors and untouched replacement directories.
+3. Separately run `go test -race ./internal/interpreter -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -timeout=180s`. Root-package Race success is not evidence for the interpreter Class-construction race.
+4. Keep the shared lifetime-pinned root-handle design and invocation-scoped Class execution bindings as separate P1 workstreams; do not weaken either regression test.
+5. Continue auditing the 197 vet diagnostics individually, preserving pointer lifetime and COM ownership semantics.
+
+### Execution boundary
+- [x] Reviewed the full current root `debug.log`, incoming commit metadata/diff, and current development-plan tail through remote GitHub reads.
+- [ ] This environment still has no Bash-capable local checkout or Go execution facility. No production/test source edit, gofmt, or local test execution was performed in this review; test outcomes above are transcribed from the user's committed log. Keep user-facing test commands as bare Go commands without shell status wrappers.
