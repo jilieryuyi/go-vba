@@ -1,6 +1,6 @@
 
 ===== git checkout . =====
-Updated 1 path from the index
+Updated 0 paths from the index
 
 ===== exit 0 =====
 
@@ -17,6 +17,30 @@ Already up to date.
 === RUN   TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure
 --- PASS: TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure (0.00s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.113s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.085s
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow|TestLikeRejectsMalformedPatternsAndTypes|TestCompareValuesPropagatesSingleErrorOperand|TestNativeAutomationVariantArgBufferCleansPartialBuild|TestNativeAutomationVariantArgBufferRetriesOnlyFailedClear|TestNativeAutomationVariantDecimalUsesOverlayLayout)$' -count=1 -v -timeout=180s =====
+=== RUN   TestNativeAutomationVariantArgBufferCleansPartialBuild
+--- PASS: TestNativeAutomationVariantArgBufferCleansPartialBuild (0.00s)
+=== RUN   TestNativeAutomationVariantArgBufferRetriesOnlyFailedClear
+--- PASS: TestNativeAutomationVariantArgBufferRetriesOnlyFailedClear (0.00s)
+=== RUN   TestNativeAutomationVariantDecimalUsesOverlayLayout
+--- PASS: TestNativeAutomationVariantDecimalUsesOverlayLayout (0.00s)
+=== RUN   TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow
+=== RUN   TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow/Integer_minimum
+=== RUN   TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow/Integer_maximum
+=== RUN   TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow/Byte_maximum
+--- PASS: TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow (0.00s)
+    --- PASS: TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow/Integer_minimum (0.00s)
+    --- PASS: TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow/Integer_maximum (0.00s)
+    --- PASS: TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow/Byte_maximum (0.00s)
+=== RUN   TestLikeRejectsMalformedPatternsAndTypes
+--- PASS: TestLikeRejectsMalformedPatternsAndTypes (0.00s)
+=== RUN   TestCompareValuesPropagatesSingleErrorOperand
+--- PASS: TestCompareValuesPropagatesSingleErrorOperand (0.00s)
+PASS
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.088s
 
 ===== exit 0 =====
