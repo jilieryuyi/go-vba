@@ -23458,3 +23458,31 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 4. Re-run the focused 100-count Race test and require zero race warnings and exit 0. Then run fresh interpreter Race and `go test ./... -count=1 -timeout=300s`. Keep commands as bare Go commands with no shell status wrappers.
 5. Continue the separate audit of the 197 `unsafe.Pointer` vet diagnostics; do not blanket-suppress them.
 - [ ] This assistant environment has remote GitHub file operations but no Bash-capable checkout or Go execution facility. No local tests, source edits, or formatting were performed by the assistant in this review.
+
+
+## 2026-12-30 — Recheck root debug.log at main 711c6deaf7ff26ed0c8f0a19e047bbba07dbfe95
+
+### Repository and log evidence
+- [x] Reviewed remote `main` HEAD `711c6deaf7ff26ed0c8f0a19e047bbba07dbfe95` (`debug test`). The commit diff changes only root `debug.log`; no production or test source changed.
+- [x] Root listing contains exactly one `debug*.log`: `debug.log`, 35,436 bytes, blob SHA `88bdddde64c789ec69d70fe810bcb274d2da957d`.
+- [x] The log's `git pull` fast-forwarded from `661628aac` to `ba59a164f`, not to the current log-only HEAD `711c6deaf`. The tested checkout therefore included the preceding plan update but was not synchronized to this latest log-only commit.
+- [x] This review operated on `main` only. No other branch was created, checked out, or modified; CI/Actions were not consulted.
+
+### Latest debug.log command results
+- [ ] `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -timeout=180s`: exit 1. The log contains 7 `WARNING: DATA RACE` blocks and failing output for `TestReferencedClassLookupSynchronizesWithRegistration`. The 100-count invocation is not a passing Race gate.
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0. All 11 packages passed with fresh, non-cached results: root 70.718s; ast 6.916s; interpreter 11.775s; lexer 7.136s; parser 6.809s; project 7.088s; runtime 12.034s; semantic 7.678s; source 6.641s; token 6.630s; typelib 8.209s.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation production and test files. Keep this separate from the Class race; audit individually and do not blanket-suppress.
+- [ ] No passing Race evidence is present. The focused Race command remains the blocker despite the fresh full-suite pass.
+
+### Confirmed Class-construction race status
+- [x] The Race stacks again identify concurrent reads/writes in `internal/interpreter/class_runtime.go` within `newClassInstanceDefinition` at lines 1931–1932 and deferred restoration at line 1935. The competing path is `newReferencedClassInstanceInTarget` in `project_execution.go:532`, called by `TestReferencedClassLookupSynchronizesWithRegistration` at `class_runtime_test.go:303–307`.
+- [x] This latest commit changes only `debug.log`; it contains no Class runtime fix or new regression test.
+- [ ] P1 remains open. Do not replace the shared-context mutation with a coarse lock around callbacks or a shallow copy of `EvaluationContext`. The implementation must isolate invocation-scoped bindings while preserving lifecycle admission, cleanup registries, resource ownership, nested construction, `Class_Initialize`, Host callback reentrancy, and rollback.
+
+### Next implementation and validation gate
+1. In a Bash-capable checkout of current `main`, trace all reads/writes of `Variables`, `Options`, and related invocation-scoped state along constructor field initialization, type/array-bound resolution, nested construction, `Class_Initialize`, and Host callbacks.
+2. Implement scoped execution-state isolation without copying or transferring the Context lifecycle, cleanup registry, or resource ownership.
+3. Extend `internal/interpreter/class_runtime_test.go` with concurrent construction, nested construction, callback reentrancy, and failure/rollback coverage.
+4. Require the focused 100-count Race regression to exit 0 with zero race warnings, then run fresh interpreter Race and `go test ./... -count=1 -timeout=300s`.
+5. Continue the independent audit of the 197 vet diagnostics.
+- [ ] This assistant environment has remote GitHub file operations but no Bash-capable checkout or Go execution facility. No production/test source edit, gofmt, or local test execution is claimed in this review.
