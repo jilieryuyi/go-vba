@@ -23021,3 +23021,25 @@ go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronize
 ### Next validation
 
 After the scoped state migration, rerun the focused test 100 times with zero Race warnings, then run fresh interpreter Race and relevant package/full tests. Keep test commands as bare Go commands without shell status wrappers.
+
+## 2026-12-30 — Recheck of newest root debug.log (7c9f287)
+
+### Test evidence
+
+- [x] Root enumeration finds exactly one debug*.log: debug.log, 46,840 bytes / 654 lines, blob SHA 251347bee97395508ef7e85ce33fcce5d88d12f4.
+- [x] Current main head is 7c9f2871e327bb3265cfba39eb0760ee8b94a497 (debug test). The log's git pull advances from 19eddb39b to 23c0839e8, the previous DEVELOPMENT_PLAN.md-only commit. The current head commit's change is the debug log; no implementation or regression-test source change is reflected.
+- [x] go test ./... -timeout=300s exits 0, but all 11 packages are (cached), so this is not fresh validation.
+- [x] go vet ./... exits 1 with 197 possible misuse of unsafe.Pointer diagnostics. The log also contains a bare go vet section; it is not a substitute for the failing ./... invocation.
+- [x] Focused command go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s exits 1: 99 PASS, 1 FAIL, and 6 WARNING: DATA RACE reports. Race stacks continue to identify newClassInstanceDefinition reads/writes and deferred restoration at class_runtime.go:1931-1935.
+
+### Source review and remaining work
+
+- [x] Source blob SHAs remain unchanged: class_runtime.go 4b9994e36692fb141c7fb120011d3fd0899241b8, context.go 821def2729d3df792cb1adb08910043621047314, and class_runtime_test.go 1955badab1196ff955ec6b982a325a9955c46a1f. The constructor still swaps shared EvaluationContext.Variables and Options; no scoped invocation-state frame or new targeted regression test is present.
+- [ ] P1 Class Race remains unresolved. Do not treat 99/100 as passing. Implement per-invocation state isolation across construction and bound member invocation while preserving nested/reentrant callbacks, static/procedure scope, and cleanup ownership. Avoid holding a coarse Context lock across Host/VBA callbacks.
+- [ ] Keep all 197 unsafe.Pointer vet diagnostics open for provenance/lifetime review; do not blanket-suppress.
+- [x] Branch inventory remains main plus test/gosub-three-level-loop-boundaries. No branch deletion is claimed; the available GitHub connector has no branch-delete operation.
+- [x] No local Bash project checkout is available in this environment. The assistant did not execute Go commands and does not claim a source/test fix. CI/Actions remain excluded.
+
+### Required next validation
+
+After source migration, run the focused Race test 100 times with zero warnings, followed by fresh interpreter Race and relevant package/full tests. Continue using bare Go test commands without shell exit-code wrappers.
