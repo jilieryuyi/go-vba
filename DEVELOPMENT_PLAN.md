@@ -23427,3 +23427,34 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 2. Implement scoped execution-state isolation while preserving the original Context's lifecycle, cleanup registry, and resource ownership, including nested construction, `Class_Initialize`, Host callback reentrancy, and rollback. Do not use a coarse lock across callbacks or shallow-copy the Context.
 3. Extend `internal/interpreter/class_runtime_test.go` with concurrent construction and reentrancy/rollback coverage.
 4. Require the focused 100-run Class Race regression to complete with zero race warnings, then run fresh interpreter Race and package/full-suite tests. Disable test caching where fresh execution is required. Keep suggested commands as bare Go commands without shell status wrappers.
+
+
+## 2026-12-30 — Record fresh full-suite pass and confirmed Class execution-state race
+
+### Repository and log evidence
+- [x] Reviewed remote `main` HEAD `661628aac9d4a221468002e3507c75f4dfd20fed` (`debug test`). Its commit changes only root `debug.log`; no production or test source changed.
+- [x] Root listing contains exactly one `debug*.log`: `debug.log`, 36,389 bytes, blob SHA `4a722f4ad804d47b5770c7631cbabb1ac1788683`.
+- [x] The log's `git pull` fast-forwards from `bdee036be` to `10a18e803`, the preceding plan-only commit, not to current HEAD `661628aac`. The test checkout was therefore not synchronized to this latest log-only commit, but it did include the plan update immediately preceding it.
+- [x] This review operated on `main` only; no other branch was created, checked out, or modified. CI/Actions were not consulted.
+
+### Latest debug.log command results
+- [x] `go test -timeout=60s`: exit 0; root package passed in 25.561s.
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages reported `ok`, all marked `(cached)`. This remains cache-backed evidence only.
+- [x] Bare `go vet`: exit 0; it does not establish module-wide vet success.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation production and test files. Keep this separate from the Class race and audit individually.
+- [ ] `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -timeout=180s`: exit 1. The log contains 7 `WARNING: DATA RACE` blocks and failing test output. The requested 100-count invocation did not pass; do not claim the 100-run Race gate is satisfied.
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0 with fresh, non-cached results for all 11 packages. Recorded package durations: root 79.234s; ast 7.577s; interpreter 17.717s; lexer 27.485s; parser 14.114s; project 19.405s; runtime 29.612s; semantic 27.626s; source 4.785s; token 4.786s; typelib 25.403s. This is a genuine fresh full-suite pass, but does not override the failing Race test.
+
+### Confirmed Class-construction race evidence
+- [x] Race reports point into `internal/interpreter/class_runtime.go`: concurrent read/write in `newClassInstanceDefinition` at lines 1931–1932, and restoration from its deferred closure at line 1935.
+- [x] The competing call paths are `newReferencedClassInstanceInTarget` in `internal/interpreter/project_execution.go:532`, invoked concurrently by `TestReferencedClassLookupSynchronizesWithRegistration` in `class_runtime_test.go:303–307`.
+- [x] The latest `class_runtime.go` blob remains `4b9994e36692fb141c7fb120011d3fd0899241b8`; it still temporarily assigns instance-specific `c.Variables` and `c.Options` on the shared Context and restores them in a defer. `context.go` remains `821def2729d3df792cb1adb08910043621047314`; the invocation bindings are still coupled to lifecycle/cleanup/resource ownership. `class_runtime_test.go` remains `1955badab1196ff955ec6b982a325a9955c46a1f`.
+- [ ] P1 is confirmed, not merely suspected: the focused Race test demonstrates the shared Context state race. No source fix or new regression test is present in this log-only commit.
+
+### Next implementation and validation gate
+1. In a Bash-capable checkout of current `main`, trace all consumers of `Variables`, `Options`, and related invocation-scoped Context state reached by constructor field declaration, array-bound/type resolution, `Class_Initialize`, nested construction, and Host callbacks.
+2. Introduce scoped execution-state isolation without copying or transferring the Context lifecycle, cleanup registry, or resource ownership. Do not paper over the race with a coarse lock across reentrant callbacks.
+3. Add focused concurrent-construction tests covering successful construction, failure/rollback, nested construction, and Host callback reentrancy.
+4. Re-run the focused 100-count Race test and require zero race warnings and exit 0. Then run fresh interpreter Race and `go test ./... -count=1 -timeout=300s`. Keep commands as bare Go commands with no shell status wrappers.
+5. Continue the separate audit of the 197 `unsafe.Pointer` vet diagnostics; do not blanket-suppress them.
+- [ ] This assistant environment has remote GitHub file operations but no Bash-capable checkout or Go execution facility. No local tests, source edits, or formatting were performed by the assistant in this review.
