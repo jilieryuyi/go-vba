@@ -1,3 +1,35 @@
+## 2026-12-30 — Reconcile latest Class construction race log
+
+### 仓库与日志核对
+
+- [x] 远程分支检索仅返回 `main`；最新可见提交为 `448f396cf3612c44b0b695c031b06c5614839572`（`debug test`）。本轮未读取或分析 CI。
+- [x] 读取根目录 `debug.log`，blob SHA：`2203b8c5dc31753814b7e59c30be0d394b519dc4`，共 33236 个字符；`debug1.log`、`debug2.log`、`debug3.log` 均不存在。
+- [x] 日志中的 `go test ./... -timeout=300s` 全部包均为 `(cached)`，exit 0；该结果不是本轮未缓存的完整回归验证。
+- [x] 根包 `go test -race -timeout=60s` 通过（38.940s，exit 0）。
+- [x] `go vet ./...` exit 1；日志包含 197 条 `possible misuse of unsafe.Pointer` 行。按既定策略不在本轮扩展该问题，也不做机械抑制。
+
+### P1 Class 构造竞争诊断
+
+- [x] 日志末尾的 `go test ./internal/interpreter -race -count=1 -timeout=240s` 失败，失败用例：`TestReferencedClassLookupSynchronizesWithRegistration (0.18s)`。
+- [x] Race detector 报告 6 个 `WARNING: DATA RACE` 片段；读写栈均指向 `(*EvaluationContext).newClassInstanceDefinition` 的 `class_runtime.go:1931-1935`，具体为并发构造期间对共享 `EvaluationContext.Variables` / `Options` 的临时替换与 defer 恢复。
+- [x] 已复核当前构造函数：它在整个字段声明及 `Class_Initialize` 期间将 Context 级 `Variables`、`Options` 指向实例字段环境/模块选项，且构造函数可由多个 goroutine 并发进入。该共享状态不是实例局部状态。
+- [ ] 不以单纯增加构造互斥锁作为最终修复；需先厘清现有执行帧/模块运行时对当前 Environment 与 ModuleOptions 的解析路径，设计可重入且不会让并发调用串用状态的构造执行帧，再迁移字段初始化、数组边界求值、类型/Enum/UDT 元数据解析及 `Class_Initialize` 调用。
+- [ ] 保留现有构造失败回滚、清理依赖注册、嵌套 `As New`、Host 回调重入及初始化期间 Static 清理语义。
+
+### 本轮结论与验证边界
+
+- 当前远程文件审查确认竞争根因仍存在；本轮执行环境无法解析 `github.com`，没有本地仓库工作树，也不能通过 Bash 运行 Go 测试。因此本轮没有修改生产代码、没有新增测试、没有将 P1 标记完成。
+- 已确认测试文件 `internal/interpreter/class_runtime_test.go` 已包含 `TestReferencedClassLookupSynchronizesWithRegistration`，后续应在该文件追加构造并发、初始化器重入及失败回滚覆盖，不为单个场景另建测试文件。
+- 下一步应在可用的本地仓库环境继续 P1 实现，并以真实未缓存的 Race 定向测试验证。
+
+### 下一条本地 Bash 测试命令
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=1 -v -timeout=180s
+```
+
+---
+
 ## 2026-12-29 — Reconcile repeated event-source test log
 
 ### 最新 debug.log 结果
