@@ -5,35 +5,33 @@ Updated 0 paths from the index
 ===== exit 0 =====
 
 ===== git pull =====
-From https://github.com/jilieryuyi/go-vba
-   387d36a06..4808b8ae7  main       -> origin/main
-Updating 387d36a06..4808b8ae7
-Fast-forward
- DEVELOPMENT_PLAN.md | 24 ++++++++++++++++++++++++
- 1 file changed, 24 insertions(+)
+Already up to date.
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./... -count=1 -timeout=300s =====
-ok  	github.com/jilieryuyi/go-vba	21.655s
-ok  	github.com/jilieryuyi/go-vba/internal/ast	0.039s
-ok  	github.com/jilieryuyi/go-vba/internal/interpreter	1.426s
-ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.043s
-ok  	github.com/jilieryuyi/go-vba/internal/parser	0.062s
-ok  	github.com/jilieryuyi/go-vba/internal/project	0.058s
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.242s
-ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.228s
-ok  	github.com/jilieryuyi/go-vba/internal/source	0.052s
-ok  	github.com/jilieryuyi/go-vba/internal/token	0.048s
-ok  	github.com/jilieryuyi/go-vba/internal/typelib	0.510s
+ok  	github.com/jilieryuyi/go-vba	21.479s
+ok  	github.com/jilieryuyi/go-vba/internal/ast	0.040s
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	1.429s
+ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.041s
+ok  	github.com/jilieryuyi/go-vba/internal/parser	0.056s
+ok  	github.com/jilieryuyi/go-vba/internal/project	0.053s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.291s
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.261s
+ok  	github.com/jilieryuyi/go-vba/internal/source	0.044s
+ok  	github.com/jilieryuyi/go-vba/internal/token	0.043s
+ok  	github.com/jilieryuyi/go-vba/internal/typelib	0.521s
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
-PASS
-ok  	github.com/jilieryuyi/go-vba	35.595s
+--- FAIL: TestStagingWriterRootIdentityRejectsPathReplacement (0.01s)
+    host_argument_test.go:33048: identity check = <nil>, want root directory changed
+FAIL
+exit status 1
+FAIL	github.com/jilieryuyi/go-vba	35.445s
 
-===== exit 0 =====
+===== exit 1 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go vet ./... =====
 internal\runtime\automation_bstr_windows.go:90:36: possible misuse of unsafe.Pointer
