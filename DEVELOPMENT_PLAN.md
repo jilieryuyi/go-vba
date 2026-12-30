@@ -24345,3 +24345,30 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] Audit all 197 vet findings individually; do not blanket-suppress `unsafe.Pointer` diagnostics.
 - [ ] No local Bash checkout or Go execution facility is available in this session. No source/test edits, gofmt, or local Go commands were performed. Results above are transcribed from the user's committed log, not independently executed here.
 - [ ] Continue to provide bare Go test commands without shell exit-code wrappers.
+
+
+
+## 2026-12-31 — Reconcile latest root debug.log: ordinary suite passes, interpreter Race remains (main c6880843)
+
+### Repository and branch guard
+- [x] Confirmed repository default branch and current development target are `main`; HEAD is `c6880843fcb9f7ad12835f1fc37b58a7f2b89971`.
+- [x] Read the complete root `debug.log` at this HEAD and reviewed the current `DEVELOPMENT_PLAN.md` tail. The root tree contains `debug.log` as the root debug log; no alternate development branch was created or used.
+- [x] Re-read `internal/interpreter/class_runtime.go` around `newClassInstanceDefinition`, `internal/interpreter/project_execution.go` around `newReferencedClassInstanceInTarget`, and the existing regression in `internal/interpreter/class_runtime_test.go`.
+
+### Latest test evidence recorded in debug.log
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed (root 22.299s; interpreter 1.924s; runtime 2.836s; remaining packages also passed).
+- [ ] `go test -race ./internal/interpreter -timeout=300s`: exit 1. Race Detector reports concurrent reads/writes to shared `EvaluationContext.Variables` and `Options` in `newClassInstanceDefinition` at `class_runtime.go:1931-1935`; stack reaches the existing 12-worker `TestReferencedClassLookupSynchronizesWithRegistration` through `newReferencedClassInstanceInTarget` at `project_execution.go:532`. The trace includes deferred restoration writes.
+- [ ] `go vet ./...`: remains a known failing validation gate from the preceding recorded batches, with 197 Windows Automation `possible misuse of unsafe.Pointer` diagnostics. This latest log does not provide a new vet run; do not represent it as newly rerun.
+- [ ] The latest log does not provide new focused Race evidence for Staging Writer, File Mutation Receipt Store, or Recovery Marker. Preserve their last recorded outcomes as unresolved/required regression gates; do not infer a fix from the ordinary full-suite pass.
+
+### Implementation assessment and next actions
+- [x] Confirmed the constructor still temporarily replaces the shared Context's `Variables` and `Options`, then restores them in a defer. This is the direct race source; registration-map locking does not protect these execution bindings.
+- [ ] P1 Class construction isolation remains open (no implementation change in this batch). Continue mapping all consumers of `Variables`/`Options` before introducing invocation-scoped execution bindings. Preserve nested construction, `Class_Initialize`, Host callback re-entry, constructor rollback, Context lifecycle admission, cleanup dependencies, and resource ownership. Do not add a broad lock held across callbacks or shallow-copy the Context.
+- [ ] P1 root identity/lifetime protection remains open for Staging Writer and File Mutation Receipt Store; retain Recovery Marker as a required gate. Continue lifetime-pinned root-handle and handle-relative namespace work with typed replacement errors and assertions that replacement directories remain untouched.
+- [ ] Continue the Windows Automation unsafe.Pointer audit by ownership/lifetime category; do not suppress diagnostics globally or mechanically rewrite casts.
+- [ ] Next validation after source changes: all four focused Race gates, then interpreter Race and fresh full suite; run vet after pointer-audit changes.
+
+### Execution boundary
+- [x] Reviewed remote `main`, the complete root `debug.log`, relevant implementation/test excerpts, and the existing plan through GitHub reads.
+- [ ] This session has no Bash-capable local checkout or Go execution facility. No production/test source edit, gofmt, or local Go command was performed. Test outcomes above are transcribed from the user's committed `debug.log`, not independently executed in this session.
+- [ ] Keep user-facing test commands as bare Go commands without shell exit-code wrappers.
