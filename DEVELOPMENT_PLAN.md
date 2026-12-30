@@ -23936,3 +23936,37 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [x] Latest committed root debug.log evidence remains: fresh full ordinary suite passes; root-package Race passes; focused interpreter Class Race (-count=20) fails with data races at class_runtime.go:1931-1935; go vet ./... reports 197 unsafe.Pointer diagnostics.
 - [x] This execution environment exposes remote GitHub file operations but no Bash-capable local checkout. Therefore no source patch, gofmt, or local test execution was performed in this round; no local test pass is claimed.
 - [ ] Resume implementation and all validation in a Bash-capable checkout of main. Keep test commands as plain Go commands without shell exit-code wrappers.
+
+
+## 2026-12-30 — Follow-up test-log review: root Race regression (main 2623b4d95e)
+
+### Incoming commit and files
+- [x] Verified `main` HEAD `2623b4d95e3d1bebafdd09422901ea6aa8aa4eaa`, parent `38b25f742e3ba8d6705409fb2a3e31a75ebeef90`; incoming commit message `debug test`.
+- [x] Commit changes only root `debug.log` (22 additions, 29 deletions); no production or test source changed. Root listing contains only `debug.log` among `debug*.log`.
+- [x] Read the full current `debug.log`. The user's checkout pulled plan-only commit `38b25f7` before running the recorded tests.
+
+### Latest log outcomes
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed with fresh results (root 20.235s; interpreter 1.363s; runtime 2.144s; remaining packages also passed).
+- [ ] `go test -race -timeout=60s`: exit 1; root package failed `TestRecoveryLeaseMarkerPublishRejectsReplacementRoot` at `host_argument_test.go:22833` with `publisher accepted replacement root`.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation production/test files.
+- [ ] No focused Class-construction Race test appears in this log. The Class P1 execution-binding race remains open and unverified; root-package Race failure is a separate issue.
+- [ ] The latest log contains no passing focused 100-count marker replacement run; the previous commit's 100-count pass must not override this new root Race failure.
+
+### Root replacement failure — confirmed implementation gap
+- [x] Re-read `TestRecoveryLeaseMarkerPublishRejectsReplacementRoot`: it captures `os.Stat(root)`, renames the original directory, immediately creates a replacement at the same path, then expects publication to fail and the replacement to remain empty.
+- [x] Re-read Windows `publishRecoveryLeaseMarkerAtRoot`: it calls `openHostArgumentTransactionStoreDirectory(root, expected)` for each publication, then performs child operations relative to that newly opened handle.
+- [x] Re-read `sameWindowsTransactionStoreDirectoryIdentity`: it relies on `os.SameFile` plus the captured `CreationTime`. The failing run demonstrates that this path-based reopen check can still accept the replacement in the user's Windows environment; the exact native metadata values are not in the log.
+- [ ] Do not treat the per-operation directory handle as a lifetime-pinned identity. The original directory handle is not passed into this publisher API; the implementation reopens by path and compares a stale `FileInfo`. Investigate passing/retaining the originally opened directory handle from store construction through publication, with explicit ownership and Close semantics, and perform all namespace operations relative to that pinned handle.
+- [ ] Do not weaken the test, accept pathname-only validation, or infer a specific filesystem timestamp/file-ID cause without native metadata. Preserve the invariant that the replacement directory is untouched and the operation returns a typed root-replaced error.
+- [ ] Add/retain tests for both deterministic typed rejection and an untouched replacement directory, including repeated stress after the lifetime-pinned design is in place.
+
+### Next gates
+1. Trace the recovery lease store construction and ownership path to determine where its original root handle can be retained and passed to marker publication safely.
+2. Implement the pinned-handle contract without introducing handle leaks, double-close, or races between concurrent Acquire/Release operations; add lifecycle and replacement-root regression coverage.
+3. Run the focused marker replacement test with `-count=100`, root Race, and fresh full suite; all must pass.
+4. Separately resume invocation-scoped Class execution bindings and run `go test -race ./internal/interpreter -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -timeout=180s`; do not conflate it with root-package Race.
+5. Continue the 197 Windows Automation vet diagnostics individually; do not blanket-suppress them.
+
+### Execution boundary
+- [x] Reviewed the complete latest root log, commit diff, replacement-root test, Windows marker publisher, directory opener, and root identity helper through remote GitHub reads.
+- [ ] This environment still has no Bash-capable local checkout or Go execution facility. No source edit, gofmt, or local test execution was performed; all test outcomes above are transcribed from the user's committed log. User-facing test commands remain bare Go commands without shell status wrappers.
