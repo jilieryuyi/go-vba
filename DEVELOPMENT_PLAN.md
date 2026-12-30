@@ -23369,3 +23369,33 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 2. Introduce a scoped execution-state abstraction that preserves the original Context's lifecycle, cleanup registry, and resource ownership, including nested construction, `Class_Initialize`, and Host callback reentrancy.
 3. Extend the existing `internal/interpreter/class_runtime_test.go` with concurrent construction, type/array-bound resolution, initializer reentrancy, and rollback coverage.
 4. Require the focused 100-run Race regression to produce zero race warnings, then run fresh interpreter Race and relevant package/full tests. Keep test commands as bare Go commands without shell status wrappers.
+
+
+## 2026-12-30 — Reconcile refreshed debug.log and cached full-suite result
+
+### Repository and log evidence
+- [x] Current remote `main` HEAD at review time: `1a2166d588627c63028d0473ae41740ff59a3307` (`debug test`). The commit diff changes only root `debug.log`; it does not contain production or test source changes.
+- [x] Root enumeration found exactly one `debug*.log`: `debug.log`, 20,744 bytes, blob SHA `7d011c467022bf61fde66d4bf719069fc367a9c1`.
+- [x] Branch inventory contains `main` and the pre-existing `test/gosub-three-level-loop-boundaries`. This iteration reviewed and updated `main` only; no branch was created, checked out, or modified. CI/Actions were not consulted.
+
+### Latest debug.log command results
+- [x] `go test -timeout=60s`: exit 0; root package executed and passed in 24.013s.
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 listed packages reported `ok`.
+- [ ] Every package line in the `go test ./...` result is marked `(cached)`. This is a successful cache-backed command result, not evidence that the packages were freshly executed in this run. Do not describe it as a fresh full-suite validation.
+- [x] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation production and test files.
+- [x] Bare `go vet`: exit 0; it does not replace the failing module-wide vet.
+- [ ] No Race Detector command or `WARNING: DATA RACE` block appears in this log. There is no new evidence that the Class-construction race is fixed.
+- [ ] The log's `git pull` fast-forwards only from `c3fcdf4a2` to `8272ab45f`; the current remote HEAD at review time is `1a2166d588627c63028d0473ae41740ff59a3307`.
+
+### Class-construction source status
+- [x] Re-read `newClassInstanceDefinition`: source blob `internal/interpreter/class_runtime.go` remains `4b9994e36692fb141c7fb120011d3fd0899241b8`; it still temporarily writes instance fields into shared `c.Variables` and `c.Options`, then restores them in a defer.
+- [x] `internal/interpreter/context.go` remains at blob `821def2729d3df792cb1adb08910043621047314`; `EvaluationContext` still combines invocation bindings/cursors with lifecycle, cleanup, and resource ownership.
+- [x] `internal/interpreter/class_runtime_test.go` remains at blob `1955badab1196ff955ec6b982a325a9955c46a1f`; this log update contains no new regression test.
+- [ ] P1 Class-construction concurrency remains open. No production/test source change, gofmt, or fresh Race execution was made or performed in this review; remote GitHub file access is available, but no Bash-capable project checkout or Go execution facility is exposed to the assistant.
+- [ ] Keep the 197 unsafe.Pointer vet diagnostics as a separate audit. Do not blanket-suppress them or conflate them with the Class race.
+
+### Next implementation and validation gate
+1. In a Bash-capable checkout of `main`, trace every read/write of invocation-scoped `EvaluationContext` bindings and their nested call paths before changing ownership.
+2. Implement a scoped execution-state abstraction while preserving the original Context's lifecycle admission, cleanup registry, and resource ownership, including nested construction, `Class_Initialize`, Host callback reentrancy, and rollback.
+3. Extend the existing `internal/interpreter/class_runtime_test.go` with concurrent construction and reentrancy/rollback coverage.
+4. Run the focused 100-run Class Race regression with zero race warnings, then fresh interpreter Race and package/full-suite tests. Use cache-disabled test invocations where fresh execution is required; keep all suggested test commands as bare Go commands without shell status wrappers.
