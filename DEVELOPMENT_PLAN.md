@@ -23111,3 +23111,26 @@ After a coherent per-invocation state-frame migration, run the focused Class rac
 - [x] The assistant environment has GitHub remote access but no project Bash checkout. No Go tests, gofmt, vet, or cross-build were executed by the assistant; no source fix is claimed.
 - [ ] After implementation, require the focused 100-run Race command to finish with zero race warnings, then run fresh interpreter Race tests and relevant package/full-suite tests. Keep commands as bare Go commands without shell status wrappers.
 - [ ] Continue development only on `main`; do not inspect CI/Actions as validation evidence.
+
+
+## 2026-12-30 — Reconcile root debug.log after latest test batch
+
+### Repository and test evidence
+
+- [x] Confirmed the only root `debug*.log` is `debug.log` (20,526 bytes; blob SHA `cd45766cf45c5d0f9a8140d8c05c2e4769db8c98`). Root enumeration found no additional matching logs.
+- [x] Current `main` HEAD is `65a585031eeb88ae09b329a15aa690f4f1e0e35e` (`debug test`); its commit changes only `debug.log`. The log's `git pull` advances from `38f555915` to `a39e699e9`, the preceding documentation-only plan commit. No implementation or test source changes were pulled.
+- [x] `go test ./... -timeout=300s` exits 0, but all 11 packages are `(cached)`; this is not fresh validation.
+- [x] `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics across Windows Automation production and test files.
+- [ ] The latest log contains no focused Class Race command. It provides no new evidence that the previously reproducible race is fixed or absent.
+
+### Code and branch status
+
+- [x] Re-fetched `class_runtime.go`, `context.go`, and `class_runtime_test.go`; their blob SHAs remain `4b9994e36692fb141c7fb120011d3fd0899241b8`, `821def2729d3df792cb1adb08910043621047314`, and `1955badab1196ff955ec6b982a325a9955c46a1f`. The constructor still swaps shared `EvaluationContext.Variables` / `Options` and restores them in a defer.
+- [ ] P1 Class construction race remains open. Continue the scoped per-invocation state migration across construction, field/type resolution, initializer and bound member execution, including nested/reentrant callbacks and resource cleanup ownership. Do not shallow-copy `EvaluationContext` or hold a coarse lock across Host/VBA callbacks.
+- [ ] Keep the 197 unsafe.Pointer vet diagnostics as a separate audit; do not blanket-suppress them.
+- [x] Branch lookup returned only `main`; no other branch was created or checked out.
+- [x] The assistant environment still has remote GitHub access but no project Bash checkout. No Go command was executed by the assistant in this round; the test evidence above is read from the user's committed log. No source fix or fresh test pass is claimed. CI/Actions remain excluded.
+
+### Required next validation
+
+After a coherent execution-state migration, run the focused Class Race test 100 times with zero warnings, followed by fresh interpreter Race and relevant package/full-suite tests. Continue to use bare Go commands without shell status wrappers.
