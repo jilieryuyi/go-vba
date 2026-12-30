@@ -24084,3 +24084,35 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 ### Execution boundary
 - [x] Reviewed current main history/tree and the complete latest root debug log.
 - [ ] No Bash-capable local checkout or Go execution facility is available in this environment. No source patch, gofmt, or local test run was performed in this review; test results above are transcribed from the user's committed log.
+
+
+## 2026-12-30 — Staging writer root-identity replacement regression (main be3794ff)
+
+### Incoming state and latest log
+- [x] Verified main HEAD `be3794ff9af1800201ee8484de2151b5eb5e8800`, parent `e9b95164cb65f82d40c9e48dbc4a39d3e7b69729`; incoming commit message `debug test` and changes only root `debug.log` (18 additions, 20 deletions).
+- [x] Recursive root-tree inspection found `debug.log` as the only root debug log. Read the complete 20,702-byte file (blob SHA `203f20664bb5770cf3921c202fd48db388497daa`). The recorded checkout was already up to date.
+
+### Latest test evidence
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed (root 21.479s; interpreter 1.429s; runtime 2.291s; remaining packages passed).
+- [ ] `go test -race -timeout=60s`: exit 1; root Race failed `TestStagingWriterRootIdentityRejectsPathReplacement` at `host_argument_test.go:33048`: `identity check = <nil>, want root directory changed`.
+- [ ] `go vet ./...`: exit 1; Windows Automation production/test files continue to report `possible misuse of unsafe.Pointer` diagnostics.
+- [x] `go vet` (default package only): exit 0; this does not replace the repository-wide vet run.
+- [ ] No focused Receipt Store, Recovery Marker, or Class-construction Race result appears in this log. Do not infer those independent gates are fixed from their absence.
+
+### Staging writer source audit
+- [x] Read `TestStagingWriterRootIdentityRejectsPathReplacement`: it stats the original root, renames it, creates a replacement at the same pathname, and requires `verifyHostArgumentTransactionStagingRootIdentity` to reject the replacement.
+- [x] Read `host_argument_transaction_staging_writer_lease.go`: the lease captures `rootInfo os.FileInfo`; root verification reopens the configured pathname with `os.Stat`; lease acquisition and post-publication validation also compare stale FileInfo snapshots.
+- [x] Read `host_argument_transaction_staging_identity_windows.go`: Windows identity is currently `os.SameFile` plus reflective comparison of `CreationTime` from `FileInfo.Sys()`. The latest Windows test run demonstrates this check can accept a replacement in the user's environment. The exact native file-ID/timestamp values are not present in the log; do not speculate about the cause.
+- [x] Read `host_argument_transaction_staging_writer_marker_other.go` and `host_argument_transaction_staging_writer_marker_linux.go`: non-Linux fallback performs path-based verification and marker I/O; Linux opens a directory descriptor for individual marker operations, but the lease does not retain a lifetime-pinned root handle. Per-operation handles do not solve the lease's stale identity check.
+- [ ] Do not weaken the path-replacement test or accept pathname-only identity validation. A robust fix needs a lifetime-pinned root identity and platform-specific operations, with explicit handle ownership, release/retry semantics, and concurrency-safe lifecycle. Keep replacement directory contents untouched.
+
+### Next gates
+1. Treat the staging writer failure as a distinct P1 root-identity consumer, alongside receipt-store and recovery-marker paths. Design a shared pinned-root abstraction rather than adding another timestamp heuristic.
+2. Preserve and run `go test -race -run '^TestStagingWriterRootIdentityRejectsPathReplacement$' -count=100 -timeout=180s` plus lease release/rollback replacement tests. Require deterministic rejection and an untouched replacement directory.
+3. Re-run the focused receipt and recovery-marker replacement tests at `-count=100`; a passing root Race run alone is not a substitute.
+4. Separately run `go test -race ./internal/interpreter -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -timeout=180s`; Class construction remains a separate P1.
+5. Continue individual Windows Automation unsafe-pointer ownership/lifetime review; do not suppress diagnostics wholesale.
+
+### Execution boundary
+- [x] Reviewed current main history/tree, complete latest root `debug.log`, staging writer lease, platform identity helpers, and exact failing regression through remote GitHub reads.
+- [ ] This environment has no Bash-capable local checkout or Go execution facility. No production/test source edit, gofmt, or local Go test execution was performed in this review; all test outcomes are transcribed from the user's committed log. User-facing test commands remain bare Go commands without shell status wrappers.
