@@ -24217,3 +24217,30 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 ### Execution boundary
 - [x] Reviewed current main HEAD, recursive root tree, incoming commit diff, complete root `debug.log`, and current plan through remote GitHub reads.
 - [ ] This session still has no Bash-capable local checkout or Go execution facility. No production/test source patch, gofmt, or local Go execution was performed. Results above are transcribed from the user's committed log; no local test pass is claimed. Keep user-facing test commands as bare Go commands without shell wrappers.
+
+
+## 2026-12-30 — Focused Race rerun: Staging Writer passes; three P1 gates still fail (main 6a65c013)
+
+### Incoming state and complete log
+- [x] Verified `main` HEAD `6a65c0138765bb13fda8d848df1f330574f20294`; incoming commit message `debug test` changes only root `debug.log`. The commit diff confirms there are no production or test source changes.
+- [x] Recursive tree inspection found `debug.log` as the only root `debug*.log` (35,081 bytes; blob SHA `54d5a05ee07af8652d9e55f97ff31a6c993f4e4b`). Read the complete file. The checkout fast-forwarded from `a7b71fa0f` to plan-only commit `826a3d100` before running this batch.
+
+### Latest test evidence
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed (root 21.175s; interpreter 1.390s; runtime 2.186s; remaining packages also passed).
+- [ ] `go vet ./...`: exit 1; Windows Automation production/test files continue to report many `possible misuse of unsafe.Pointer` diagnostics.
+- [x] `go test -race -run '^TestStagingWriterRootIdentityRejectsPathReplacement$' -count=100 -timeout=180s`: exit 0; 100 repetitions passed (6.827s). Record this as new positive evidence for the Staging Writer regression only.
+- [ ] `go test -race -run '^TestFileMutationReceiptStoreRejectsBackingDirectoryReplacedByDirectory$' -count=100 -timeout=180s`: exit 1; failures at `host_argument_test.go:21154`: `Load accepted replacement directory: govba: mutation receipt not found`.
+- [ ] `go test -race -run '^TestRecoveryLeaseMarkerPublishRejectsReplacementRoot$' -count=100 -timeout=180s`: exit 1; repeated failures at `host_argument_test.go:22833`: `publisher accepted replacement root`.
+- [ ] `go test -race ./internal/interpreter -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -timeout=180s`: exit 1; Race Detector still reports concurrent reads/writes in `EvaluationContext.newClassInstanceDefinition` at `class_runtime.go:1931-1935`, reached via `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [x] The Class trace includes both concurrent snapshot/replacement accesses and deferred restoration writes; the shared mutable execution-binding problem remains reproducible.
+
+### Assessment and priority changes
+- [x] Staging Writer's focused path-replacement test now passes 100 repetitions. This is meaningful test evidence, but the incoming commit changed only the log; no implementation change in this commit explains the transition. Keep the test as a required gate and do not generalize the pass to the other root consumers.
+- [ ] Receipt Store and Recovery Marker remain independent failing consumers of the root identity contract. Continue the lifetime-pinned root-handle design; retain typed root-replaced errors and prove replacement directories remain untouched.
+- [ ] Class construction remains a separate P1. Do not add a constructor-wide mutex or hold a broad lock across VBA/Host callbacks. Inventory Variables/Options access and introduce invocation-scoped bindings while preserving lifecycle admission, cleanup/resource ownership, nested calls, and callback re-entry.
+- [ ] Keep Windows Automation vet diagnostics open and audit individual pointer ownership/lifetime conversions; do not blanket-suppress.
+- [ ] After implementation, rerun all four focused Race gates, then fresh root Race and full suite; run vet after the pointer-audit changes.
+
+### Execution boundary
+- [x] Reviewed current main, recursive tree, incoming commit diff, complete root `debug.log`, and plan through remote GitHub reads.
+- [ ] This session still has no Bash-capable local checkout or Go execution facility. No source patch, test edit, gofmt, or local Go execution was performed. Test outcomes are transcribed from the user's committed log. Preserve bare Go test commands without shell status wrappers.
