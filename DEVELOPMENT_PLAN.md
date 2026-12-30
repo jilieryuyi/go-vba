@@ -1,3 +1,28 @@
+## 2026-12-30 — Recheck debug.log and broaden execution-state audit (main d9dad4b)
+
+### Repository and latest user log
+- [x] Verified `main` HEAD `d9dad4b21835262b3f4d5e1b507ae82f71b700c0`. The only matching root log is `debug.log` (blob SHA `ee6adccd99bc3f5f56b0a5848fef74c1c312e821`, 19,791 bytes). The other listed development branch remains untouched.
+- [x] Compared with previous documentation commit `31f59927d5d55297548e1a70362e6f03dbd1e979`: this user commit changes only `debug.log` (4 additions, 4 deletions), not source or tests. No CI/Actions data was accessed.
+- [x] Log records `git checkout .` and `git pull` as exit 0; pull fast-forwards from `fe61fa882` to `31f59927d`.
+- [x] Log contains only `go vet ./...` as a Go command, exit 1, with 197 `possible misuse of unsafe.Pointer` diagnostics. There are no `go test` command/result blocks and no Race warnings in this shortened log. This is absence of new test evidence, not a test pass.
+- [ ] Keep the vet diagnostics separate from the P1 interpreter race; investigate unsafe.Pointer findings independently and individually.
+
+### Expanded source audit: shared execution cursor is broader than Class construction
+- [x] Re-read `EvaluationContext` and confirmed that, besides lifecycle/admission and cleanup ownership state, it contains numerous mutable execution cursors: `Variables`, `Options`, `resumeState`, `executeDepth`, `procedureGoSubScope`, `activeGoSubCursor`, procedure/module registries, `currentModule`, `declarationScope`, Static-local cursors, `currentObject`, With stacks, error/call stacks, and project execution cursors.
+- [x] Confirmed the existing execution-frame abstraction isolates statement PC/labels/GoSub state only; it does not yet provide a general per-invocation binding for the Context fields above.
+- [x] Identified additional shared swap/restore sites that must be included in any scoped-state migration: module declaration staging in `context.go` (temporarily swaps Variables, Options, user-type maps and currentModule), `ExecuteModule` (Variables/Options/currentModule), project procedure argument binding (currentModule), and the Class constructor (Variables/Options). A fix limited to the Class constructor site would leave the same underlying reentrancy/concurrency hazard in other execution paths.
+- [x] Lifecycle comments explicitly require counted admission rather than serialization because Host callbacks can re-enter the same Context. Preserve that property; do not hold a broad mutex across VBA execution or Host callbacks.
+- [ ] Design an explicit scoped execution-binding layer that distinguishes immutable/shared registries and lifecycle/cleanup ownership from invocation-local mutable cursors. Trace all consumers before migrating reads/writes; define nested binding push/pop and callback re-entry behavior, including goroutine/concurrency semantics.
+- [ ] Do not shallow-copy `EvaluationContext`: its lifecycle, cleanup, subscriptions, registries, and ownership obligations are not invocation-local.
+- [ ] Extend existing `internal/interpreter/class_runtime_test.go` for concurrent Class construction, nested construction, Host callback reentrancy, and rollback. Add broader tests for module/procedure scoped bindings where the shared swap sites are migrated.
+
+### Status and execution boundary
+- [ ] P1 remains open; no production/test source changed in the incoming commit.
+- [x] This review used remote GitHub reads only. The available execution environment still has no local Bash checkout; no Go tests, gofmt, or source changes were performed here.
+- [ ] Implementation must be made and verified in a Bash-capable checkout on `main`. Required evidence: focused Race test with repeated runs and zero warnings, interpreter Race suite, then fresh `go test ./... -count=1 -timeout=300s`. Preserve exact commands/output in the next root `debug*.log`.
+
+---
+
 ## 2026-12-30 — Inspect latest root debug.log at main fe61fa8
 
 ### Repository state
