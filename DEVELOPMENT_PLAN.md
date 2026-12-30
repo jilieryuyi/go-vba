@@ -1,3 +1,36 @@
+## 2026-12-31 — Reconcile latest debug.log (main 989445b); Class construction race persists
+
+### Repository and incoming test batch
+- [x] Confirmed latest `main` commit `989445bb433ab17479d88474a7403b80b2e4cbe0` (`debug test`), parent `284c3a2aa3f1193dc075086034ff68fd8c8dc950`.
+- [x] Enumerated repository root; `debug.log` is the only file matching root `debug*.log` (48,271 bytes; blob `c31f853adefa24d86a3de68ddfd6930cf88a01e1`).
+- [x] Incoming commit modifies only `debug.log` (300 additions, 300 deletions); no production or test source changed.
+- [x] Rechecked `newClassInstanceDefinition`: it still reads and replaces shared `c.Variables/c.Options`, then restores them in a defer. No fix landed in this test batch.
+- [x] Branch inventory lists `main` and `test/gosub-three-level-loop-boundaries`. The latter is pre-existing/unexpected relative to the main-only workflow; this iteration did not create, switch to, or modify it. All reads and this plan update target `main` only.
+
+### Test results recorded in latest root debug.log
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed (root 24.895s, interpreter 4.272s, runtime 5.172s; other packages also report `ok`).
+- [ ] `go test -race ./internal/interpreter -timeout=300s`: exit 1; `TestReferencedClassLookupSynchronizesWithRegistration` fails. The run reports six Race Detector warnings in the log and points to `class_runtime.go:1931-1935`, via `project_execution.go:532`.
+- [ ] `go test -race ./internal/interpreter -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -timeout=180s`: exit 1; focused repetition remains reproducibly race-failing. The log has 13 total `WARNING: DATA RACE` blocks and 3 focused-test failure markers across both Race commands.
+- [ ] `go vet ./...`: exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics, concentrated in Windows Automation code and tests.
+- [x] Bare `go vet`: exit 0.
+- [ ] No new isolated Race gates for Staging Writer, File Mutation Receipt Store, or Recovery Marker are recorded; keep them open.
+
+### P008 and next implementation gate
+- [ ] **P008 — Isolate Class construction execution bindings** remains P1 / in progress / 15%; this batch only updates test evidence.
+- [x] Confirmed the failure is not limited to class registration lookup: multiple concurrent callers all reach `newClassInstanceDefinition`, each reads/writes the same Context-level `Variables/Options` pair and each deferred restore can overwrite another constructor's active binding. This is a shared execution-binding race, not a class registry publication race.
+- [ ] Continue mapping binding reads/writes across Class field initialization, `Class_Initialize`, Class method invocation, optional argument binding, module declaration staging, `ExecuteModule`, project procedure activation, and Host callback re-entry before changing implementation.
+- [ ] Keep Context lifecycle admission, cleanup dependencies, class/module registries, and owned-resource tracking Context-scoped; move only invocation-dependent execution state. Avoid whole-Context copies, goroutine-ID maps, and locks held across VBA/Host callbacks.
+- [ ] Preserve nested construction, Host callback re-entry, constructor rollback after errors/panics, caller binding restoration, cleanup retry obligations, and Close admission.
+- [ ] Add/extend tests in existing interpreter test files. Require focused Race `-count=100`, full interpreter Race, and full package suite to pass before closing P008.
+- [ ] Keep P001–P007 and independent root-identity / unsafe.Pointer audits open. Existing progress snapshot remains P001–P007: 40%, 80%, 80%, 93%, 45%, 25%, 25%; P008: 15%; 8 active tasks, 0 completed.
+
+### Execution boundary
+- [x] Reviewed current `main`, all root `debug*.log` files, incoming commit file list, and Class constructor implementation. No CI/Actions information was accessed.
+- [ ] No Go command was independently executed and no production/test source was modified this iteration. Test outcomes above are from the committed root `debug.log`. The available environment still has no local checkout and Go 1.23.2, while `go.mod` requires Go 1.26; do not claim independent compilation or test execution.
+- [ ] Keep user-facing test commands as bare Go commands without shell status/exit-code wrappers.
+
+---
+
 ## 2026-12-31 — Reconcile newest debug.log and revalidate Class execution-binding race (main c471775)
 
 ### Repository and incoming test batch
