@@ -24924,3 +24924,36 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] P008 remains P1 / in progress / 15%. Do not claim implementation progress from this log-only commit. Continue the explicit invocation-frame migration across constructor evaluation, Class_Initialize, class member calls, optional argument binding, module staging/execution, and procedure activation; preserve nested frame propagation and Host callback re-entry. Do not use goroutine-ID maps, shallow Context copies, or locks held across VBA/Host callbacks.
 - [ ] The current session still has no repository checkout or Bash-capable Go 1.26 execution environment (container Go is 1.23.2). No production/test source changes, gofmt, or local Go test reruns were performed; test outcomes above are from the committed root log. No CI or GitHub Actions results were inspected.
 - [ ] User-facing test commands remain bare Go commands without shell status wrappers.
+
+
+
+## 2026-12-31 — Reconcile latest debug.log (main c8fb0c9); P008 constructor race unchanged
+
+### Repository state
+- [x] Confirmed repository default branch and current development target are `main`; current `main` HEAD is `c8fb0c9ff1489f365f5a698b21830841f94fbc88` (parent `f72264ec248e46049c8f93431638a4ff8cc8ffd7`).
+- [x] Latest commit diff changes only root `debug.log`; no production or test source changed.
+- [x] Root diagnostic file is `debug.log`; current blob `2696f3bec77cdc8bdcb533d188e45a64457ba8f5`. Read the complete 692-line file.
+- [x] The latest committed diagnostic run records a clean checkout/pull (already up to date) before testing. No uncommitted local changes can be inferred from the remote GitHub view; local worktree status remains unverified in this environment.
+
+### Latest local test evidence recorded in debug.log
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed (root 21.365s, interpreter 1.409s, runtime 2.173s; all other packages passed).
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages passed from cache.
+- [ ] `go test -race ./internal/interpreter -timeout=300s`: exit 1; six Race Detector reports; `TestReferencedClassLookupSynchronizesWithRegistration` fails. Read/write/restore conflicts remain in `EvaluationContext.newClassInstanceDefinition` at `internal/interpreter/class_runtime.go:1931-1935`, reached via `newReferencedClassInstanceInTarget` at `internal/interpreter/project_execution.go:532`.
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; the same six Race Detector reports and same constructor call path recur. This is reproducible, not a timeout-only symptom.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation implementation/tests. Do not suppress the analyzer or bulk-rewrite casts; keep this independent of P008.
+- [ ] No new focused Race `-count=100` pass or independent Race results for Staging Writer, File Mutation Receipt Store, and Recovery Marker are established by this log.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%; no implementation progress is justified because the incoming commit changes only the diagnostic log.
+- [x] Current constructor still saves and overwrites Context-wide `Variables` and `Options`, then restores them in a defer. Concurrent constructors on the same Context race both during binding installation and during deferred restoration.
+- [x] Existing `executionFrame` continues to own statement/control-flow cursors, labels, GoSub and Resume state; it is not yet the complete invocation-local binding environment.
+- [ ] Continue an explicit invocation-state migration, initially covering class field/type/bounds evaluation, `Class_Initialize`, class member invocation, and optional argument binding; subsequently migrate module staging/execution and procedure activation. Preserve nested parent-frame propagation and Host callback re-entry.
+- [ ] Preserve constructor rollback, panic/error cleanup retention, cleanup retry, lifecycle admission, registries, project-reference ownership, and resource ownership. Do not use goroutine-ID maps, shallow Context copies, registry-lock workarounds, or locks held across VBA/Host execution.
+- [ ] Add/retain same-Context concurrent construction and class-method tests, nested construction, `Class_Initialize` Host re-entry, rollback, and caller-binding restoration after error/panic. Require focused Race repetition before completion.
+
+### Work performed and execution boundary
+- [x] Inspected current `main` ref, latest commit diff, full root `debug.log`, current plan, constructor implementation, Context binding fields, and `executionFrame`.
+- [ ] No production/test source was changed and no Go command was independently executed in this session. The test outcomes above are transcribed from the user's committed root log, not independently rerun.
+- [ ] This session exposes remote GitHub read/write operations but no local repository checkout or Bash-capable Go 1.26 execution facility; therefore local `git status`, `git branch`, `gofmt`, and test execution could not be verified here. Do not claim local worktree cleanliness.
+- [ ] No CI or GitHub Actions results were inspected.
+- [ ] User-facing test commands remain bare Go commands without shell status wrappers.
