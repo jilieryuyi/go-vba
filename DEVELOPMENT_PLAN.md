@@ -23285,3 +23285,33 @@ After a coherent per-invocation state-frame migration, run the focused Class rac
 ### Required next validation
 
 After a coherent execution-state migration, run the focused Class Race test 100 times with zero warnings, followed by fresh interpreter Race and relevant package/full-suite tests. Continue to use bare Go commands without shell status wrappers.
+
+
+## 2026-12-30 — Reconcile latest main debug.log (f0bdb17)
+
+### Repository and branch scope
+- [x] Latest inspected main commit: f0bdb17a3682f309a647218c7148e1d4e0a3d1d8 (debug test). Its diff changes only root debug.log; no production or test source files changed.
+- [x] Branch inventory returns main and the pre-existing test/gosub-three-level-loop-boundaries. This iteration remained on main; the other branch was not checked out, changed, or used.
+- [x] Latest debug.log blob SHA: 5b1c5fe9668beb66249e37b4f14d251d13ddad77 (911 lines). The log records git checkout . and git pull reporting success/Already up to date; these are user-recorded commands, not actions performed in this environment.
+- [x] Re-fetched source: class_runtime.go SHA 4b9994e36692fb141c7fb120011d3fd0899241b8; context.go SHA 821def2729d3df792cb1adb08910043621047314; the constructor and shared-state design remain unchanged.
+
+### Latest local test evidence from debug.log
+- [x] go test ./... -timeout=300s: exit 0; all 11 listed packages are (cached). This is not a fresh full-suite pass.
+- [x] go test ./internal/interpreter -race -count=1 -timeout=240s: exit 1; TestReferencedClassLookupSynchronizesWithRegistration fails and the run contains 6 WARNING: DATA RACE blocks.
+- [x] go vet ./...: exit 1 with 197 possible misuse of unsafe.Pointer diagnostics. The separate bare go vet invocation exits 0; it does not replace the failing ./... command.
+- [x] go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=180s: exit 1; 98 passes, 2 failures, and 7 race-warning blocks. A passing majority is not acceptance; the race remains reproducible.
+- [x] Across the two interpreter Race invocations the log contains 13 race-warning blocks. Stacks again point to concurrent reads/writes of shared Context fields in newClassInstanceDefinition at class_runtime.go:1931-1935.
+- [x] The current log provides no evidence of a new implementation or regression-test change; its latest commit only refreshes test output.
+
+### P1 disposition and implementation boundary
+- [ ] P1 Class-construction concurrency remains open. The constructor still snapshots, replaces, and later restores c.Variables / c.Options on a shared EvaluationContext. The concurrent referenced-class test reaches this path from 12 workers; deferred restoration races with other constructions.
+- [ ] Do not patch this with a constructor-only mutex, a shallow copy of EvaluationContext, or a lock held across VBA/Host callbacks. The Context also owns module/procedure cursors, current object/declaration scope, With/error/call state, lifecycle synchronization, and cleanup registries. Any migration must isolate invocation-scoped execution bindings while preserving original Context resource/cleanup ownership, nested construction, Class_Initialize, Host callback reentrancy, and constructor rollback.
+- [ ] Keep regression coverage in the existing internal/interpreter/class_runtime_test.go; extend it for concurrent field/type resolution, nested/reentrant construction and initializer callbacks, and rollback. Do not create one-off test files.
+- [ ] This environment has remote GitHub file access but no local Bash checkout or repository execution facility. Therefore no Go test, gofmt, or vet command was run by the assistant, and no production/test source change is claimed. A speculative untestable rewrite would risk breaking the execution/cleanup model, so implementation remains blocked pending a Bash-capable checkout.
+- [ ] Keep the 197 unsafe.Pointer vet diagnostics as a separate audit; do not blanket-suppress or conflate them with the P1 race.
+- [x] CI/Actions were not consulted.
+
+### Next implementation and validation
+1. In a Bash-capable local checkout on main, trace all readers/writers of the execution cursors used by class construction and bound invocation before introducing the invocation-scoped state abstraction.
+2. Extend internal/interpreter/class_runtime_test.go with concurrent construction that exercises field defaults/type metadata/array bounds and initializer reentrancy, plus rollback assertions.
+3. Require the focused 100-run Race test to produce zero race warnings, then run fresh interpreter Race and relevant package/full tests. Keep test commands as bare Go commands without shell status wrappers.
