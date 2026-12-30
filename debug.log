@@ -217,6 +217,10 @@ internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misus
 
 ===== exit 1 =====
 
-===== C:\Program Files\Git\bin\bash.exe -c go vet =====
+===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup$' -count=1 -v -timeout=180s =====
+=== RUN   TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup
+--- PASS: TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup (0.02s)
+PASS
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.230s
 
 ===== exit 0 =====
