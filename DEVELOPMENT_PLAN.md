@@ -24147,3 +24147,26 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 ### Execution boundary
 - [x] Reviewed the complete latest root `debug.log`, main history/tree, and relevant source/test locations through remote GitHub reads.
 - [ ] This environment still has no Bash-capable local checkout or Go execution facility. No source patch, gofmt, or local Go test execution was performed in this review; test outcomes above are transcribed from the user's committed log. User-facing test commands remain bare Go commands without shell status wrappers.
+
+
+## 2026-12-30 — Full-suite rerun green; vet remains blocked (main 6b1d03ae)
+
+### Incoming state and log
+- [x] Verified main HEAD `6b1d03ae2abc369cbc005ebe24752e50f0c1c63b`, parent `07cf52fe123c517ad9524e47192072971b8dd4c8`; incoming commit `debug test` changes only root `debug.log` (+19/-308).
+- [x] Read complete root `debug.log` (20,520 bytes; blob SHA `072d69bcf173543c78804f52df56788f52520280`). The user's checkout fast-forwarded from `354ae1a66` to `07cf52fe1` before this run.
+
+### Latest test evidence
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed (root 20.449s; interpreter 1.409s; runtime 2.186s; remaining packages also passed).
+- [ ] `go vet ./...`: exit 1; Windows Automation production and test files continue to emit many `possible misuse of unsafe.Pointer` diagnostics. The log contains no successful full-repository vet result.
+- [ ] No focused root-replacement Race tests or Class-construction Race test were run in this batch. Their last recorded focused results remain failures in the preceding log; this batch supplies no evidence that they are fixed.
+
+### Assessment and next steps
+- [x] Ordinary package tests remain green, but this does not cover the previously reproduced focused concurrency regressions.
+- [x] No production or test source changes are present in the incoming commit; only `debug.log` changed.
+- [ ] Keep all three pinned-root replacement regressions and the Class construction data race open until their focused Race tests are rerun and pass without weakening assertions.
+- [ ] Continue with the shared lifetime-pinned root-handle design for Receipt Store, Recovery Marker, and Staging Writer; then address invocation-scoped Class construction bindings; audit unsafe.Pointer sites individually.
+- [ ] Next validation batch should include the four focused Race commands recorded above, plus `go test ./... -count=1 -timeout=300s` and `go vet ./...` after any relevant source patch.
+
+### Execution boundary
+- [x] Reviewed the complete incoming log and verified main history/tree through remote GitHub reads.
+- [ ] This environment has no Bash-capable local checkout or Go execution facility. No source patch, gofmt, or local Go command execution was performed in this review. Results above are from the user's committed log, not execution in this session.
