@@ -1,3 +1,35 @@
+## 2026-12-31 — Reconcile latest debug.log (main 7d1392a); shared constructor binding race reproduces
+
+### Incoming repository state
+- [x] Latest incoming `main` commit: `7d1392a114c5e198d47d4754c9fb8fc793aeab15` (`debug test`), parent `6de105ff278b192147f79b30aecc65b065e34f7b`.
+- [x] Root enumeration found exactly one `debug*.log`: `debug.log` (33,359 bytes; blob `dbf634976bd7ca0bfc11b50acb981d398e54c8ae`).
+- [x] Commit comparison (`6de105f`.. `7d1392a`) shows only `debug.log` changed (51 additions, 51 deletions; 102 changed lines). No production or test source changed.
+- [x] The log pulls `6de105f` and tests that revision; no implementation change for P008 is included.
+
+### Latest log results
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages pass. Root 22.196s, interpreter 1.497s, runtime 2.383s.
+- [ ] `go test -race ./internal/interpreter -timeout=300s`: exit 1; `TestReferencedClassLookupSynchronizesWithRegistration` fails (0.19s), with six `WARNING: DATA RACE` reports; package reports 6.976s.
+- [x] The race trace is unchanged: concurrent calls to `EvaluationContext.newClassInstanceDefinition` read/write the shared Context `Variables` field at `class_runtime.go:1931-1932`; deferred restoration writes it at line 1935. Both goroutines originate from the referenced-class construction test and pass through `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] `go vet ./...`: exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics, concentrated in Windows Automation implementation and tests.
+- [x] Bare `go vet`: exit 0.
+- [ ] No focused Race `-count=100` result is present. This log adds no isolated Race verification for Staging Writer, File Mutation Receipt Store, or Recovery Marker.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%; this incoming commit changes only the test log.
+- [x] Source recheck confirms the constructor still temporarily assigns `c.Variables, c.Options = instance.fields, definition.options` and restores them in a defer. Constructor rollback and cleanup retry logic are intertwined with that defer; replacing it with a narrow lock would risk callback re-entry/deadlock and would not provide invocation isolation.
+- [x] Referenced-project class creation resolves the class definition under `classRegistrationMu`, releases that lock, then calls `target.newClassInstanceDefinition(definition)`. The reported race therefore occurs after synchronized registry lookup; the registry mutex is not the missing protection.
+- [x] `executionFrame` owns per-Execute control-flow state (statement stream, labels, PC, GoSub return stack, Resume state), not the complete mutable invocation environment. It is not a safe substitute for an invocation-state object.
+- [ ] Next implementation step: finish a field-level ownership map for every read/write of invocation-dependent fields across constructor field declarations, `Class_Initialize`, member procedure calls, optional-default evaluation, module declaration/ExecuteModule, public procedure activation, project-reference calls, and same-Context Host callback re-entry. Separate those values into an explicit invocation object passed through these call paths; retain Context-owned lifecycle admission, cleanup, registries, project-reference ownership, and resource state.
+- [ ] Preserve nested construction, callback re-entry, caller binding restoration, constructor rollback errors/panics, cleanup retry, Close admission, and project-reference parent-frame semantics. Add concurrent same-Context construction and callback-re-entry tests; require focused Race repetition before completion.
+
+### Work performed this iteration
+- [x] Read the only root debug log, extracted all test command exit statuses and race/vet diagnostics, and compared the incoming commit with its parent.
+- [x] Re-read constructor mutation/restoration, referenced-project construction, argument-slot planning, and executionFrame ownership. This confirms the current defect boundary and rules out treating registry locking or the existing control-flow frame as the fix.
+- [ ] No production/test source was changed and no Go command was independently run in this session. Results above are transcribed from the committed user-provided `debug.log`.
+- [x] Root still contains exactly one `DEVELOPMENT_PLAN.md`; no branch was created or switched. No CI / GitHub Actions inspection was performed.
+
+---
+
 ## 2026-12-31 — Reconcile latest debug.log (main 6ca4321); constructor race persists
 
 ### Incoming repository state
