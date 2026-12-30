@@ -22823,3 +22823,33 @@ go test . -run '^TestMutationExecutorRetainsApplyingAfterDefinitiveNoEffectAndRe
   ```bash
 go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
   ```
+
+
+## 2026-12-30 — Focused Class Race rerun confirms intermittent shared-context mutation
+
+### Repository and log
+
+- [x] Read the sole root-level `debug*.log` match, `debug.log`, blob SHA `7f79a11a228665e2a2107595556f62c2b9187b53` (48,988 bytes / 693 lines). No other root debug log exists.
+- [x] Log records `git checkout .` and `git pull` exit 0; pull fast-forwards `main` from `4a485fcad` to `75aa448d4` and retrieves the preceding plan-only update.
+- [x] Root `go test ./... -timeout=300s` exits 0, but all 11 packages are marked `(cached)`; this is not fresh validation.
+- [x] Bare `go vet` exits 0. `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics.
+- [x] Focused Race command `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s` exits 1: 98 iterations PASS, 2 iterations FAIL, and 7 `WARNING: DATA RACE` reports. Race stacks identify concurrent reads/writes and deferred restoration in `(*EvaluationContext).newClassInstanceDefinition` at `class_runtime.go:1931-1935`, reached through `newReferencedClassInstanceInTarget`.
+- [x] Root branch enumeration currently returns `main` and an additional `test/gosub-three-level-loop-boundaries` branch. This conflicts with the project constraint to keep only `main`; no branch-deletion action is exposed in the available GitHub connector, so it was not deleted or otherwise altered.
+
+### Engineering decision
+
+- [ ] P1 Class-construction Race remains open. The focused 100-run result confirms that the prior shared `EvaluationContext.Variables/Options` swap is still racy; do not treat 98 passing iterations as a pass. No production or test source was changed in this iteration.
+- [ ] Implement an explicit scoped evaluation-state frame and migrate construction, initializer/member invocation, and context-dependent helpers without shallow-copying `EvaluationContext`, sharing mutable frame state, or holding a coarse Context lock across Host/VBA callbacks. Preserve nested construction, field/type resolution, rollback/retry, resource ownership, and reentrant callbacks.
+- [ ] After implementation, require 100/100 focused Race iterations with zero warnings, then run interpreter package Race and relevant normal suites.
+- [ ] Continue independent P1 Staging hard-link publication and WAL Append/CompactCheckpoint investigations; this log contains no new results for either.
+- [ ] Continue provenance/lifetime review of the 197 Windows Automation `unsafe.Pointer` vet diagnostics; no blanket suppression or mechanical rewrite.
+
+### Validation boundary and next action
+
+- Evidence is from the Windows / Go 1.26.5 root `debug.log` and remote `main` source inspection. No local Bash project checkout is exposed in this environment, so no Go command was run by the assistant and no source/test fix is claimed. CI/Actions are excluded.
+
+Next focused command after the state-isolation change:
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+```
