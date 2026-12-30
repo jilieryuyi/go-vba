@@ -1,3 +1,37 @@
+## 2026-12-31 — Reconcile latest debug.log (main 6ca4321); constructor race persists
+
+### Incoming repository state
+- [x] Latest incoming `main` commit: `6ca4321e08a9e9b41af205bf2bdc3e7b99c0937b` (`debug test`), parent `fd6817914a1529c486e634d27c07600b28e325e8`.
+- [x] Root `debug*.log` enumeration found only `debug.log` (33,362 bytes; blob `27878fad651606d27afe69ba55f56ed03d24b545`).
+- [x] Commit comparison confirms the incoming commit changes only `debug.log` (48 additions, 48 deletions; 96 changed lines). No production or test source changed.
+- [x] The log pulls `fd681791` before testing; this test run therefore still has no implementation change for the constructor binding race.
+- [x] Root has exactly one `DEVELOPMENT_PLAN.md`. The branch list remains `main` plus the pre-existing `test/gosub-three-level-loop-boundaries`; no branch switch or creation occurred.
+
+### Latest log results
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages pass. Root 20.938s, interpreter 1.447s, runtime 2.229s; other packages also report `ok`.
+- [ ] `go test -race ./internal/interpreter -timeout=300s`: exit 1; `TestReferencedClassLookupSynchronizesWithRegistration` fails (7.092s), with six `WARNING: DATA RACE` reports.
+- [x] The trace again points to `class_runtime.go:1931-1932` (read of Context `Variables`, concurrent assignment to Context `Variables`) in `newClassInstanceDefinition`, reached from `newReferencedClassInstanceInTarget` at `project_execution.go:532`. The test goroutines originate at `class_runtime_test.go:303-307`. The same constructor still defers restoration of `Variables` and `Options`, so the competing restore path remains part of the race surface.
+- [ ] `go vet ./...`: exit 1; exactly 197 `possible misuse of unsafe.Pointer` diagnostics, concentrated in Windows Automation source and tests.
+- [x] Bare `go vet`: exit 0.
+- [ ] No focused Race `-count=100` run is recorded in this log. No new isolated Race results for Staging Writer, File Mutation Receipt Store, or Recovery Marker are recorded; those gates remain unverified for this revision.
+
+### P008 — invocation-state ownership
+- [ ] P008 remains P1 / in progress / 15%; this incoming commit contains no implementation or test changes.
+- [x] The repeated race report confirms that class registration synchronization alone does not isolate constructor execution state: registry lookup is synchronized, but Context-wide execution bindings are still mutated outside an invocation-owned frame.
+- [x] Previously established constraints remain: do not shallow-copy `EvaluationContext`; do not use goroutine identity; do not hold a broad lock across VBA/Host callbacks. Preserve nested construction, callback re-entry, caller-state restoration, panic/error rollback, cleanup retry, Close admission, and project-reference parent-frame behavior.
+- [ ] Complete the field-level read/write inventory for the execution path, then introduce an explicit invocation-state object and pass it through the execution APIs. Existing `executionFrame` is a control-flow frame for statement streams, labels, PC, GoSub and Resume; it does not by itself own the complete invocation state.
+- [ ] The inventory must include public procedure argument planning/default evaluation and activation, Class field declaration and `Class_Initialize`, class member procedure invocation, module declaration/ExecuteModule, project-reference calls, and same-Context Host callback re-entry. Context-owned lifecycle, cleanup, registry, project-reference and resource ownership must remain shared and correctly synchronized.
+- [ ] Add concurrent same-Context construction and callback-re-entry tests. Require focused Race repetition before marking P008 complete.
+
+### Work performed this iteration
+- [x] Read the latest root `debug.log`, enumerated all root `debug*.log` files, and compared the incoming commit against its parent.
+- [x] Re-read constructor mutation/restoration and the Context execution-state layout; confirmed the existing source path still matches the race trace.
+- [x] Updated this single root plan on `main`.
+- [ ] No production/test source was changed and no Go command was independently run in this environment. All test outcomes above are transcribed from the user's committed `debug.log`, not local verification.
+- [x] No CI / GitHub Actions inspection was performed.
+
+---
+
 ## 2026-12-31 — Reconcile latest debug.log (main b1d8ad1); invocation-state isolation remains open
 
 ### Incoming repository state
