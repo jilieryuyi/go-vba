@@ -22853,3 +22853,34 @@ Next focused command after the state-isolation change:
 ```bash
 go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
 ```
+
+
+## 2026-12-30 — Reconfirm Class constructor races and widen state-frame migration boundary
+
+### Latest root debug log
+
+- [x] Enumerated repository root: `debug.log` is the only `debug*.log` file. Latest blob SHA: `d67b5084afe45de9bf5b5159bd0ec70ac1dd9509` (48,981 bytes / 693 lines).
+- [x] `git checkout .` and `git pull` both exit 0. The log does not contain a new source fix.
+- [x] `go test ./... -timeout=300s` exits 0 with all 11 packages marked `(cached)`; this is not a fresh test run.
+- [x] Bare `go vet` exits 0; `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics.
+- [x] Focused command `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s` exits 1: 98 PASS, 2 FAIL, and 7 Race Detector warnings. Reports include concurrent writes to the same address at `class_runtime.go:1932`, reads at `1931`, and deferred restoration at `1935`; another address is read/restored in the same statements. Both goroutines are concurrent workers in the class-construction test.
+
+### Source-level diagnosis
+
+- [x] Re-read `EvaluationContext`: `Options` and `Variables` are ordinary mutable fields, not protected by a lock or atomics.
+- [x] Confirmed `newClassInstanceDefinition` swaps both shared fields to the instance environment/options and restores them in a defer. This exactly matches the Race Detector stacks; the issue is not limited to class registry lookup.
+- [x] Confirmed the same architectural pattern exists in `classInstance.invokeBoundWithTerminationPermitCleanupLease`: it temporarily swaps `Variables`, `procedures`, `Options`, `currentModule`, `declarationScope`, and `currentObject` on the shared Context, then restores them in a defer. A constructor-only patch would leave concurrent member invocation races and nested/reentrant state corruption risks.
+- [x] Existing `executionFrame` owns statement/control-flow cursors (PC, labels, GoSub frames, resume state); it is not an evaluation-environment frame and cannot by itself isolate module/options/object binding state.
+
+### Engineering decision and next implementation boundary
+
+- [ ] Keep P1 Class Race open. Do not serialize the entire constructor/member invocation under a coarse Context mutex: Class_Initialize and member procedures may invoke Host/VBA callbacks and re-enter the same Context, making that approach deadlock-prone or semantically incorrect.
+- [ ] Design a distinct scoped evaluation-state frame covering at minimum Variables, Options, procedure registry view, current module, declaration scope, current object, and any per-invocation static-scope/dispatch state found by call-graph audit. Execution/control-flow frames remain separate but are associated with the same invocation scope.
+- [ ] Route reads/writes through the active invocation frame instead of mutating shared Context fields. Preserve Context-wide lifecycle/resource registries and their existing synchronization/ownership semantics; do not copy mutexes, atomics, cleanup registries, or the whole EvaluationContext.
+- [ ] Migrate constructor field declaration, Class_Initialize, bound member invocation, helper methods that consult the active evaluation environment/options, and rollback/cleanup paths as one coherent change. Add nested-construction, concurrent construction, concurrent member invocation, callback reentrancy, and rollback/retry tests to the existing `class_runtime_test.go` coverage.
+- [ ] Acceptance: focused Race test 100/100 with zero warnings; add repeated concurrent member-invocation Race coverage; then run fresh `go test ./internal/interpreter -race` and relevant package/full tests.
+
+### Remaining constraints
+
+- Root branch listing still includes `main` and `test/gosub-three-level-loop-boundaries`; only `main` is allowed. Available connector actions do not expose branch deletion, so no deletion was attempted.
+- No local Bash checkout is available to this assistant; no Go command was executed here and no source/test fix is claimed. CI/Actions remain excluded.
