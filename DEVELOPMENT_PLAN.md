@@ -23066,3 +23066,23 @@ After source migration, run the focused Race test 100 times with zero warnings, 
 ### Required next validation
 
 After the scoped state migration, rerun the focused Race test 100 times with zero warnings, then fresh interpreter Race and relevant package/full tests. Keep test commands as bare Go commands without shell exit-code wrappers.
+
+## 2026-12-30 — Reconcile current main and Class-construction Race before implementation
+
+### Repository and log review
+
+- [x] Confirmed the repository exposes `main`; current main HEAD at review was `1b909197aa1437c38c1654699362ab676abbb39d` (`docs: record latest debug log race results`). No alternate branch was checked out or created.
+- [x] Re-read the root `debug.log` (blob SHA `02d0bdf062f2523ad70de7835ceb0fc09907aa18`). It is the same evidence recorded in the preceding section: the full repository test command exited 0 with all 11 packages cached; `go vet ./...` exited 1 with 197 unsafe.Pointer diagnostics; the focused 100-run interpreter Race test exited 1 with 99 PASS, 1 FAIL, and 6 data-race warnings.
+- [x] Re-read the constructor implementation in `internal/interpreter/class_runtime.go` and confirmed the shared `EvaluationContext.Variables` / `Options` swap and deferred restoration remain. Relevant source blob SHAs remain `class_runtime.go` `4b9994e36692fb141c7fb120011d3fd0899241b8`, `context.go` `821def2729d3df792cb1adb08910043621047314`, and `class_runtime_test.go` `1955badab1196ff955ec6b982a325a9955c46a1f`.
+
+### Implementation disposition
+
+- [x] Confirmed the race is not fixed by the latest log and that the existing test result is a failure, not a pass.
+- [ ] P1 Class-construction Race remains open. The affected path also invokes field/type resolution and `Class_Initialize`; moving only the initial field/options swap is insufficient unless bound member invocation and nested/reentrant execution use the same isolated state boundary.
+- [ ] Do not apply an unvalidated shallow-copy or coarse-lock workaround: `EvaluationContext` contains mutexes, lifecycle registries, mutable execution cursors, and cleanup ownership that cannot safely be copied wholesale or serialized across Host/VBA callbacks.
+- [ ] The current execution environment provides remote repository access but no project Bash checkout. No Go command was executed in this round; no production/test code change or test pass is claimed. Make the state-frame migration only in an environment where the implementation can be exercised with the required Go tests.
+- [ ] Keep the 197 `unsafe.Pointer` vet diagnostics as a separate audit task; do not suppress them or conflate them with the Class race.
+
+### Required next validation
+
+After a coherent per-invocation state-frame migration, run the focused Class race regression 100 times with zero race warnings, then fresh interpreter Race tests and the relevant package/full test suites. Test commands must remain bare Go commands without shell status wrappers. CI/Actions remain excluded.
