@@ -25182,3 +25182,32 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 ### Execution boundary
 - [ ] No production/test source edit, gofmt, or Go command was independently run in this session; test outcomes are transcribed from the committed log. Remote GitHub access does not provide a local checkout or Bash-capable Go execution environment. Local worktree status, branch state, formatting, and independent verification remain unverified.
 - [ ] No CI/GitHub Actions results were inspected. Keep user-facing test commands as bare Go commands without shell status wrappers.
+
+
+---
+
+## 2026-12-31 — Reconcile latest debug.log (main 0887e4a); focused Race repetition still fails
+
+### Incoming repository state
+- [x] Latest incoming `main` commit: `0887e4abad5d3920d719d5c31d965deadeab434b` (`debug test`), following plan-only commit `ce1e16ae22ac5c0581ed9ed040db260b4cf5ade7`.
+- [x] Root enumeration found exactly one `debug*.log`: `debug.log` (34,255 bytes; blob `88fafec0a1bfe3ead5927c0387bbc6b9872dea22`).
+- [x] Incoming commit changes only `debug.log`; no production or test source changes are present.
+- [x] The log's `git pull` advances the user's local checkout from `489c23425` to `ce1e16ae2`. Tests in this log therefore apply to `ce1e16a`, not the later diagnostic-log-only commit `0887e4a`.
+
+### Latest log results
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages pass (root 21.373s; interpreter 1.381s; runtime 2.183s; remaining packages pass).
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages pass from cache.
+- [ ] `go vet ./...`: exit 1 with 197 Windows Automation `possible misuse of unsafe.Pointer` diagnostics. Bare `go vet`: exit 0; keep the full-package unsafe.Pointer audit separate from P008.
+- [x] `go test -race -timeout=60s`: exit 0; root package Race run passes (36.360s). This is not a substitute for the interpreter-focused regression.
+- [ ] `go test -race ./internal/interpreter -run TestReferencedClassLookupSynchronizesWithRegistration -count=100 -timeout=300s`: exit 1; `TestReferencedClassLookupSynchronizesWithRegistration` fails after 21.540s with six `WARNING: DATA RACE` reports.
+- [x] The six Race reports again point to shared `EvaluationContext.Variables` reads/writes in `class_runtime.go:1931-1932` and deferred restoration at line 1935. Both construction goroutines enter via `newReferencedClassInstanceInTarget` at `project_execution.go:532`, from `class_runtime_test.go:303-307`.
+
+### P008 — invocation-state ownership
+- [x] Re-read current constructor implementation (blob `4b9994e36692fb141c7fb120011d3fd0899241b8`): it still saves Context-wide `c.Variables`/`c.Options`, replaces them with instance bindings/options, then restores them in a defer.
+- [ ] P008 remains P1 / in progress / 15%; the focused repeated Race failure is direct evidence that the shared-state race remains reproducible. No implementation progress is claimed because this incoming commit changes only the diagnostic log.
+- [ ] Continue explicit invocation-local binding/frame migration. Preserve nested frame propagation, Host callback re-entry, constructor rollback, cleanup retry, lifecycle admission, and resource ownership. Do not use goroutine-ID maps, shallow Context copies, registry-lock workarounds, or locks held across VBA/Host execution.
+- [ ] Keep the focused `-count=100` Race test as a completion gate; rerun it after implementation, along with same-Context concurrent construction, concurrent class methods, nested construction, `Class_Initialize` Host re-entry, and panic/error binding restoration tests.
+
+### Execution boundary
+- [ ] No production/test source edit, gofmt, or Go command was independently run in this session; all test outcomes above are transcribed from the committed user-provided log. Remote GitHub access does not provide a local checkout or Bash-capable Go execution environment. Local worktree status, branch state, formatting, and independent verification remain unverified.
+- [ ] No CI/GitHub Actions results were inspected. Keep user-facing test commands as bare Go commands without shell status wrappers.
