@@ -24875,3 +24875,28 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] This session still exposes remote GitHub repository operations but no Bash-capable local checkout or Go execution facility. No production/test source edit, gofmt, or local Go command was performed; all test outcomes above are transcribed from the committed root log.
 - [ ] No CI or GitHub Actions results were inspected.
 - [ ] User-facing test commands remain bare Go commands without shell exit-code wrappers.
+
+
+
+## 2026-12-31 — Reconcile latest root debug.log (main 1b33adf); no source progress
+
+### Incoming state and test log
+- [x] Latest inspected `main` commit: `1b33adf8012c87aa5a5601c0c2a7f074c8820439`. Its diff changes only root `debug.log`; the log records pulling `39a21be..7d483d0`, i.e. the prior plan-only commit, before running tests.
+- [x] Recursive tree contains exactly one root-level `debug*.log`: `debug.log` (blob `2e7a430d2f7ea6e1489b07b6b50c0a90e7d77a0f`, 459 lines).
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages pass (root 21.432s, interpreter 1.413s, runtime 2.200s; all other listed packages pass).
+- [ ] `go test -race ./internal/interpreter -timeout=300s`: exit 1; six Race Detector reports and `TestReferencedClassLookupSynchronizesWithRegistration` failure remain. Read/write stacks still land in `newClassInstanceDefinition` at `class_runtime.go:1931-1935`, called from `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] `go vet ./...`: exit 1 with 197 Windows Automation `possible misuse of unsafe.Pointer` diagnostics. Bare `go vet` exits 0 in the same log but is not the repository-wide gate.
+- [ ] No focused Race `-count=100` run or new independent Staging Writer / File Mutation Receipt Store / Recovery Marker Race gate is recorded in this batch.
+
+### Source recheck and status
+- [x] Re-read the constructor mutation/restoration block, class field initialization and array-bound/type resolution, Class_Initialize dispatch, and referenced-project class construction path. The constructor still mutates shared `c.Variables` and `c.Options` before defer-restoring them.
+- [x] Re-read `context.go` and `execution_frame.go`: current execution frames remain control-flow frames, not complete invocation-local bindings. The log's test run is after the prior plan-only commit and contains no new implementation.
+- [ ] P008 remains P1 / in progress / 15%; no progress percentage increase is justified. The same-context constructor Race remains the blocking correctness gate.
+- [ ] Next implementation must move environment/options/procedure/module/object binding state to an explicit invocation frame and thread it through constructor evaluation, Class_Initialize, class method invocation, optional parameter binding, then module/procedure activation. Preserve parent-frame nesting and Host callback re-entry. Do not replace the shared mutation with goroutine-ID maps, shallow Context copies, or a lock held over VBA/Host execution.
+- [ ] Keep the unsafe.Pointer ownership/lifetime audit separate; do not suppress vet or bulk-edit casts without proving lifetime correctness.
+
+### Work boundary
+- [x] Inspected latest commit diff, complete root debug log, plan, and relevant source excerpts.
+- [ ] No local Bash-capable checkout/Go execution facility is exposed in this session. No production/test source edits, gofmt, or local test reruns were performed; test outcomes above are from the committed root log.
+- [ ] No CI / GitHub Actions results were inspected.
+- [ ] Keep user-facing test commands as bare Go commands, without shell status wrappers.
