@@ -1,3 +1,35 @@
+## 2026-12-31 — Reconcile newest debug.log and revalidate Class execution-binding race (main c471775)
+
+### Repository and incoming test batch
+- [x] Confirmed the latest `main` commit is `c471775079e422ddd7c4d6cb8a705cb112411430` (`debug test`), parent `d23db24634c44c8da9db67ca676340ecc7517208`.
+- [x] Enumerated the repository root: `debug.log` is the only root file matching `debug*.log` (48,270 bytes; blob `051d3cb91c503cfaa2596406e232b9c8ff7bd627`).
+- [x] Incoming commit changes only `debug.log` (86 additions, 86 deletions); no production/test source changed in this batch.
+- [x] Remote branch inventory currently contains `main` and an additional `test/gosub-three-level-loop-boundaries` branch. This iteration did not create, check out, or modify that branch; all repository reads and the plan update target `main` only. Reconcile the unexpected remote branch with the user's main-only policy before any branch-related action.
+- [x] Re-read `newClassInstanceDefinition` at `internal/interpreter/class_runtime.go`: it still saves `c.Variables/c.Options`, assigns the instance fields/options to the shared Context, and restores the prior values in a defer. The constructor-time shared-state mutation remains unfixed.
+
+### Test results recorded in the newest root debug.log
+- [x] `go test ./... -count=1 -timeout=300s`: recorded exit 0; all 11 packages passed (root 21.606s, interpreter 1.464s, runtime 2.267s; all other listed packages also report `ok`).
+- [ ] `go test -race ./internal/interpreter -timeout=300s`: recorded exit 1; `TestReferencedClassLookupSynchronizesWithRegistration` fails with Race Detector reports. The trace still identifies shared reads/writes and deferred restoration at `class_runtime.go:1931-1935`, reached through `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] `go test -race ./internal/interpreter -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -timeout=180s`: recorded exit 1; repeated focused executions still fail. The complete log contains 13 `WARNING: DATA RACE` entries and 3 printed focused-test failure markers across the interpreter Race run and repeated focused run.
+- [ ] `go vet ./...`: recorded exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, concentrated in Windows Automation code and tests. Keep this audit independent; do not blanket-suppress diagnostics.
+- [x] Bare `go vet`: recorded exit 0.
+- [ ] No new focused Race gates for Staging Writer, File Mutation Receipt Store, or Recovery Marker are recorded; keep them open.
+
+### P008 implementation analysis and acceptance gate
+- [ ] **P008 — Isolate Class construction execution bindings** remains P1 / in progress / 15%; the incoming commit contains test-log evidence only, so no implementation progress is claimed.
+- [x] Re-inspected the `EvaluationContext` definition in `internal/interpreter/context.go`. It combines the shared `Variables/Options` bindings with many legacy execution cursors (`resumeState`, `executeDepth`, `procedureGoSubScope`, `activeGoSubCursor`, module/declaration/static-local pointers) and separate atomic lifecycle counters (`activeExecutionFrames`, `activeProcedureInvocations`). A safe fix must migrate only the invocation-dependent bindings coherently while preserving Context-owned lifecycle admission, cleanup registries/dependencies, class registries, and owned-resource tracking; copying the whole Context is not a safe shortcut.
+- [ ] Map every consumer and mutation site before patching: Class field initialization and `Class_Initialize`, Class member procedure activation, optional argument binding, module declaration staging, `ExecuteModule`, project procedure activation, and Host callback re-entry. Distinguish immutable declaration metadata and Context-owned registries from mutable invocation-local state.
+- [ ] Preserve nested construction and same-Context Host re-entry without goroutine-ID maps or broad locks across VBA/Host callbacks. Preserve rollback after errors/panics, caller binding restoration, cleanup retry obligations, and Close admission.
+- [ ] Add/extend regressions in existing interpreter test files. Require focused repeated Race success, full interpreter Race success, and full package suite success before closing P008.
+- [ ] Keep P001–P007 and the independent root-identity / unsafe.Pointer audits open. Prior progress snapshot remains 8 active tasks, 0 completed; P001–P007: 40%, 80%, 80%, 93%, 45%, 25%, 25%; P008: 15%; mean 50.4%.
+
+### Execution boundary
+- [x] Reviewed remote `main`, root log, incoming commit file list, current constructor implementation, and the Context execution-state layout. No CI/Actions information was accessed.
+- [ ] No production/test source change or Go test execution is claimed in this iteration. The results above are transcribed from the committed root `debug.log`. The available container has Go 1.23.2, no local repository checkout, and the repository's `go.mod` declares Go 1.26; independent local validation is therefore unavailable in this environment.
+- [ ] Keep user-facing test commands as bare Go commands without shell status/exit-code wrappers.
+
+---
+
 ## 2026-12-31 — Reconcile latest debug.log and repeated Class Race reproduction (main 826b06c)
 
 ### Repository and incoming test batch
