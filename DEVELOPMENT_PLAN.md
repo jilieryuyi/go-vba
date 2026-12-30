@@ -23315,3 +23315,29 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 1. In a Bash-capable local checkout on main, trace all readers/writers of the execution cursors used by class construction and bound invocation before introducing the invocation-scoped state abstraction.
 2. Extend internal/interpreter/class_runtime_test.go with concurrent construction that exercises field defaults/type metadata/array bounds and initializer reentrancy, plus rollback assertions.
 3. Require the focused 100-run Race test to produce zero race warnings, then run fresh interpreter Race and relevant package/full tests. Keep test commands as bare Go commands without shell status wrappers.
+
+
+## 2026-12-30 — Reconcile latest main debug.log and execution-frame boundary
+
+### Repository and branch scope
+- [x] Confirmed remote `main` HEAD is `70ed2f53c55182ba5ff971726cd7e871395c6a14` (`debug test`).
+- [x] The latest commit is a debug-log update; the relevant interpreter source blobs remain unchanged: `class_runtime.go` `4b9994e36692fb141c7fb120011d3fd0899241b8`, `context.go` `821def2729d3df792cb1adb08910043621047314`, `execution_frame.go` `5dd4d4d1c4d42eb4b42b289d054af9d6a81090d3`, and `class_runtime_test.go` `1955badab1196ff955ec6b982a325a9955c46a1f`.
+- [x] Remote branch inventory contains `main` and the pre-existing `test/gosub-three-level-loop-boundaries`. This iteration read and targeted only `main`; no branch was created, checked out, or modified.
+- [x] Root enumeration found exactly one `debug*.log`: `debug.log` (218 bytes; blob SHA `779ea50ef56c4c0279bcada077b93706e1752a0f`).
+
+### Latest local-log evidence
+- [x] The latest `debug.log` records `git checkout .` as “Updated 0 paths from the index”, `git pull` as “Already up to date”, and a bare `go vet` command with exit 0.
+- [ ] This 218-byte log contains no `go test` command and no `go vet ./...` command. Its bare `go vet` success must not be interpreted as a fresh full-module vet pass, nor as evidence that the previously recorded 197 `unsafe.Pointer` diagnostics have been resolved.
+- [ ] No fresh Go test or Race result is available in this round. The previous focused Class construction Race failure therefore remains the last known test evidence.
+
+### Source review and P1 disposition
+- [x] Reconfirmed `newClassInstanceDefinition` still assigns `c.Variables, c.Options = instance.fields, definition.options` and restores the shared values in a defer. The implementation still mutates shared `EvaluationContext` execution bindings during concurrent construction.
+- [x] Reviewed `EvaluationContext` ownership: it combines those bindings and legacy execution cursors with lifecycle admission, synchronization primitives, cleanup registries, project/module state, and resource ownership. A shallow context copy remains unsafe.
+- [x] Reviewed `execution_frame.go`: its current `executionFrame` isolates statement/label/GoSub/resume cursors only; it is not a complete invocation-scoped environment for Class construction, field/type resolution, initializer execution, or bound member calls.
+- [ ] P1 Class construction concurrency remains open. A safe fix still requires tracing and isolating all invocation-scoped execution bindings while preserving the original Context's lifecycle, resource registration, and cleanup ownership, including nested construction and Host/VBA callback reentrancy.
+- [ ] Do not hold a coarse Context lock across callbacks, use a constructor-only mutex as a substitute for execution isolation, or shallow-copy `EvaluationContext`.
+
+### Validation boundary and next step
+- [x] This assistant environment has remote GitHub repository access but no project Bash checkout. No Bash command, `go test`, `go test -race`, `gofmt`, or module-wide `go vet` was executed in this round. No production/test source change or fresh test pass is claimed.
+- [ ] Continue implementation only when a Bash-capable checkout of `main` is available: trace all execution-binding reads/writes, implement a scoped state frame without transferring cleanup ownership, and extend the existing `internal/interpreter/class_runtime_test.go` regression suite.
+- [ ] Require the focused 100-run Class Race regression to complete with zero race warnings, then run fresh interpreter Race tests and relevant package/full-suite tests. Keep test commands as bare Go commands; CI/Actions remain excluded.
