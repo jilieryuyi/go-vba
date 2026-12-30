@@ -24302,3 +24302,25 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [x] Reviewed current main branch metadata, latest commits, implementation excerpts, existing regression test, DEVELOPMENT_PLAN.md, and test evidence recorded in root `debug.log`.
 - [ ] This session has no local Bash checkout or Go execution facility. No production/test source edits, gofmt, or local test execution were performed; all test outcomes above are transcribed from the user's committed root log. Do not mark the implementation tasks complete on this basis.
 - [ ] User-facing test commands remain bare Go commands without shell exit-code wrappers.
+
+
+## 2026-12-30 — Reconcile newest root debug.log (main 005e4eac)
+
+### Repository and branch guard
+- [x] Verified current development target is `main`, HEAD `005e4eacab86d10c201baf61b7a48e86684bc41b` (`debug test`). Its only changed path is root `debug.log`; no production or test source changed.
+- [x] Branch lookup currently returns `main` and a pre-existing `test/gosub-three-level-loop-boundaries` branch. No branch was created, checked out, or modified. Continue all development exclusively on `main`; do not touch the other branch.
+- [x] Root `debug.log` is the only matching root log found in the current main snapshot (blob `5d5b04db6735a4eae73e004f6398abe34f4279fd`, 20,542 bytes). Read the complete file and compared its pull/test records with the incoming commit diff.
+
+### Newest test evidence in debug.log
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed (root 20.620s; interpreter 1.393s; runtime 2.184s).
+- [ ] `go vet ./...`: exit 1; counted 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation production and test files.
+- [ ] No focused Race test appears in this newest log. Therefore this batch supplies no new evidence that the Class construction race or the Staging Writer, File Mutation Receipt Store, and Recovery Marker root-replacement regressions have been fixed. Their previous focused outcomes remain open gates; do not infer a pass from the ordinary full suite.
+- [x] The incoming commit modifies only `debug.log`; it contains no implementation or regression-test change.
+
+### Priority and execution boundary
+- [ ] P1 Class construction remains open: `newClassInstanceDefinition` still swaps shared `EvaluationContext.Variables` and `Options`, then restores them in a defer. Continue the invocation-scoped execution-binding design, preserving nested construction, `Class_Initialize`, Host callback re-entry, rollback, lifecycle admission, cleanup dependencies, and resource ownership. Do not use a broad lock across VBA/Host callbacks or shallow-copy the Context.
+- [ ] P1 root identity/lifetime work remains independently open for Staging Writer and File Mutation Receipt Store; retain Recovery Marker as a required gate. Use lifetime-pinned root handles and handle-relative namespace operations, with replacement-directory-untouched assertions.
+- [ ] Audit the 197 vet findings individually; do not blanket-suppress diagnostics.
+- [x] Re-read the constructor, referenced-project construction path, and existing 12-worker registration/construction regression. The existing test exercises the constructor but does not isolate the mutable execution bindings.
+- [ ] This session still has no Bash-capable local checkout or Go execution facility. No source/test patch, gofmt, or local test execution was performed. All test outcomes above are transcribed from the user's committed log. Do not claim a source fix or local verification.
+- [ ] Keep user-facing test commands as bare Go commands without shell exit-code wrappers.
