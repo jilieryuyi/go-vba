@@ -1,3 +1,36 @@
+## 2026-12-31 — Reconcile latest debug.log (main e30ebb3); constructor binding race unchanged
+
+### Incoming repository state
+- [x] Latest incoming `main` commit: `e30ebb36c944e32d7efb4f2d583e1397af359ac6` (`debug test`), parent `927c8ebb11b8d5237f2ce082650b21941428565e`.
+- [x] Root `debug*.log` enumeration found only `debug.log` (33,360 bytes; blob `6c667e8af34f77c4ab07b39ef696e2c22eeecb89`).
+- [x] Commit comparison: only `debug.log` changed (58 additions, 58 deletions; 116 changed lines). No source or test files changed.
+- [x] The log explicitly shows test execution after pulling `927c8ebb`; that test checkout therefore includes the prior plan-only commit, not a constructor fix.
+- [x] Root still contains exactly one `DEVELOPMENT_PLAN.md`. Remote branches remain `main` and the pre-existing `test/gosub-three-level-loop-boundaries`; this iteration only used `main`.
+
+### Latest log results
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages pass. Root 21.785s; interpreter 1.425s; runtime 2.219s.
+- [ ] `go test -race ./internal/interpreter -timeout=300s`: exit 1; `TestReferencedClassLookupSynchronizesWithRegistration` fails (7.395s). Six Race Detector warnings appear in the log.
+- [x] Rechecked the concrete race trace: concurrent constructor calls race on the Context field pair; it reports a write at `class_runtime.go:1932` against a read at line 1931, and a deferred restore write at line 1935 against another constructor's read. Both goroutines reach the code through `newReferencedClassInstanceInTarget` (`project_execution.go:532`).
+- [ ] `go vet ./...`: exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics, concentrated in Windows Automation source and tests. Keep this audit separate; do not suppress the diagnostics wholesale.
+- [x] Bare `go vet`: exit 0.
+- [ ] No focused Race `-count=100` run is present in this batch; its result remains unknown for this revision. No new isolated Race gates for Staging Writer, File Mutation Receipt Store, or Recovery Marker are present.
+
+### P008 — implementation gate and state ownership
+- [ ] P008 remains P1 / in progress / 15%; no source/test implementation landed in the incoming commit.
+- [x] Re-read `newClassInstanceDefinition`: it still temporarily assigns `c.Variables = instance.fields` and `c.Options = definition.options`, then restores both in a defer. Constructor rollback/cleanup remains inside that defer and must be preserved by any refactor.
+- [x] Re-read `EvaluationContext`: it combines invocation-like mutable bindings/cursors (`Variables`, `Options`, `resumeState`, `executeDepth`, GoSub cursors, module/declaration/static-local pointers, current object and With/error/call stacks) with Context-owned lifecycle admission, cleanup queues/dependencies, registries, and resource ownership. This confirms that a shallow Context copy would duplicate or alias the wrong state and is not a safe isolation boundary.
+- [ ] Next source-analysis step: trace every read/write of the invocation-like fields through field declaration and `Class_Initialize`, member procedure activation, optional argument binding, module staging/ExecuteModule, project procedure activation, and Host callback re-entry. Define one explicit invocation/frame object and pass it through the complete execution path before changing constructor semantics; do not introduce goroutine identity or hold broad locks across callbacks.
+- [ ] Preserve nested construction, same-Context callback re-entry, rollback on errors/panics, caller binding restoration, cleanup retry obligations, and Close admission.
+- [ ] Add regression coverage in existing interpreter test files. Required acceptance gates: focused Race `-count=100`, full interpreter Race, then `go test ./...`; do not close P008 until all pass.
+- [ ] P001–P007 and independent root-identity / unsafe.Pointer audits remain open. Existing recorded progress: P001–P007 40%, 80%, 80%, 93%, 45%, 25%, 25%; P008 15%; 8 active tasks, 0 completed.
+
+### Execution boundary
+- [x] Reviewed current `main`, root log, incoming commit diff, constructor code, Context state layout, and referenced-class call path. No CI/Actions information was accessed.
+- [ ] No Go command was independently executed and no production/test source was modified in this iteration. Results above are from the committed `debug.log`, not assistant-run validation.
+- [ ] Keep user-facing test commands as bare Go commands without shell status wrappers.
+
+---
+
 ## 2026-12-31 — Reconcile latest debug.log (main dcb9fae); Class constructor race remains
 
 ### Repository and incoming batch
