@@ -1,3 +1,33 @@
+## 2026-12-30 — Review latest debug test commit d784a978
+
+### Repository state and scope
+
+- [x] Latest visible `main` HEAD: `d784a978d03160524394f926c4040a5ddf724b59` (`debug test`), immediately after `bc8709085bc6b48870c05aa82ddeda13038ca1e2`.
+- [x] Branch listing now includes `main` and `test/gosub-three-level-loop-boundaries`. This work remains strictly on `main`; the other branch was not checked out, modified, or used as a base.
+- [x] Inspected the `d784a978` commit diff: it updates the root test log only; no production source or test implementation is included.
+- [x] Root contains exactly one matching log, `debug.log` (blob SHA `4f94fc32f5dee251150f0178cf527b0f07899cc0`, 46,151 bytes). `debug1.log` through `debug5.log` are absent.
+
+### Test-log results
+
+- [x] `go test ./... -timeout=300s`: all packages report success, but every package is `(cached)`; this is not a fresh full-suite run.
+- [x] `go test ./internal/interpreter -race -count=1 -timeout=240s`: fails in `TestReferencedClassLookupSynchronizesWithRegistration`, with six Race warnings (the current file has 12 warning blocks across the broad and focused runs).
+- [x] `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=1 -v -timeout=180s`: fails again; six Race warnings, exit 1. Stacks still identify `newClassInstanceDefinition` at `class_runtime.go:1931-1935`, with concurrent reads/writes and deferred restoration of shared Context state.
+- [x] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics. Keep this separate from the P1 Class race work.
+
+### Status and next steps
+
+- [ ] P1 Class construction race remains unresolved. No production or test source changes are present in the latest debug commit.
+- [ ] Continue tracing how class construction and bound class invocation resolve Environment, ModuleOptions, module/procedure tables, current object, and declaration scope. The constructor-only shared-field swap is demonstrably unsafe; avoid a mutex-only patch that breaks nested construction or Host callback reentrancy.
+- [ ] Keep new regression coverage in the existing `internal/interpreter/class_runtime_test.go`; do not add one-off test files.
+- [ ] No Go tests were run by this assistant: the environment has no local checkout, and the prior clone attempt could not resolve `github.com`. The results above are parsed from the user's committed `debug.log`. CI was not consulted.
+
+Next user-side command:
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=1 -v -timeout=180s
+```
+
+---
+
 ## 2026-12-30 — Reconcile newest Class construction race log (commit 3c1f412)
 
 ### Latest repository and test-log review
