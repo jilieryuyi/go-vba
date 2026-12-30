@@ -24193,3 +24193,27 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 ### Execution boundary
 - [x] Reviewed the complete latest log and verified main history/tree using remote GitHub reads.
 - [ ] No local Bash/Go checkout is available in this session; no source patch, gofmt, or local test execution was performed. Results are from the user's committed log.
+
+
+## 2026-12-30 — Latest debug.log rerun: full suite green, vet still failing (main a7b71fa0)
+
+### Incoming state and log
+- [x] Verified `main` HEAD `a7b71fa0f665943652f0371062cbfe428f29e575`, parent `b115b9e22501715545bc31c2f60317c47414cf57`; incoming commit message `debug test` changes only root `debug.log` (+15/-15). No production or test source files changed.
+- [x] Recursive tree inspection found `debug.log` as the only root `debug*.log`; read the complete 20,512-byte log (blob SHA `aa1ae8781e2eaa24eea01c1b506587d5971cb522`). The checkout fast-forwarded from `27689d614` to `b115b9e22` before running the tests.
+
+### Latest test evidence
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed (root 21.765s; interpreter 1.427s; runtime 2.247s; remaining packages also passed).
+- [ ] `go vet ./...`: exit 1; the log continues to list many Windows Automation production/test `possible misuse of unsafe.Pointer` diagnostics.
+- [ ] No focused Race tests were run in this batch. This log therefore does not change the status of the three root-replacement regressions (Staging Writer, Receipt Store, Recovery Marker) or the Class-construction Race; their last focused results remain failures in the earlier batch.
+- [x] Compared the incoming commit diff: only test-log timestamps/results changed; there is no implementation or regression-test update to review.
+
+### Assessment and next steps
+- [x] The ordinary full suite passed again, but it does not exercise or resolve the known focused Race failures.
+- [ ] Keep the shared lifetime-pinned root identity work open for Receipt Store, Recovery Marker, and Staging Writer. Preserve typed replacement errors and assertions that replacement directories remain untouched.
+- [ ] Keep Class execution isolation open. Introduce invocation-scoped Variables/Options bindings only after mapping all reachable reads/writes and preserving context lifecycle, cleanup, resource ownership, and callback re-entry semantics.
+- [ ] Continue auditing Windows Automation unsafe.Pointer diagnostics individually; do not suppress the analyzer or weaken tests.
+- [ ] Next user test batch should include the four focused Race commands already listed in this plan, at their recorded repetition counts, plus the full suite and vet after any source changes.
+
+### Execution boundary
+- [x] Reviewed current main HEAD, recursive root tree, incoming commit diff, complete root `debug.log`, and current plan through remote GitHub reads.
+- [ ] This session still has no Bash-capable local checkout or Go execution facility. No production/test source patch, gofmt, or local Go execution was performed. Results above are transcribed from the user's committed log; no local test pass is claimed. Keep user-facing test commands as bare Go commands without shell wrappers.
