@@ -22964,3 +22964,20 @@ go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronize
 - [ ] Keep all 197 vet diagnostics open for provenance/lifetime review; do not blanket-suppress them.
 - [x] Branch listing remains main plus test/gosub-three-level-loop-boundaries. The available GitHub connector exposes no branch-delete action, so the extra branch remains.
 - [x] No local Bash checkout is available to the assistant. No Go command was executed by the assistant and no source/test fix is claimed. CI/Actions remain excluded.
+
+## 2026-12-30 — Recheck of root debug.log after plan-only pull
+
+### Latest evidence
+
+- [x] The main-branch root contains exactly one matching debug log: `debug.log`, 46,912 bytes, blob SHA `5efbe1754ef12c7100908ad000da2ee6b64900c0`.
+- [x] The log's `git pull` fast-forwards local main from `217e7e743` to `24a2f3b8d`, the prior documentation-only plan commit. The current main branch head is `31dbf12f02e1fadc47b6c7ddbf73ee3a5ed0cbef`. No implementation or test source changes are reported by that pull.
+- [x] `go test ./... -timeout=300s` exits 0, but all 11 packages are `(cached)`; this is not fresh validation. Bare `go vet` exits 0. `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics.
+- [x] Focused command `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s` exits 1: 99 PASS, 1 FAIL, and 6 `WARNING: DATA RACE` reports. Race stacks again identify concurrent access to `EvaluationContext.Variables` during `newClassInstanceDefinition` and deferred restoration at `class_runtime.go:1931-1935`.
+
+### Code and remaining work
+
+- [x] Source blobs remain unchanged: `class_runtime.go` `4b9994e36692fb141c7fb120011d3fd0899241b8`, `context.go` `821def2729d3df792cb1adb08910043621047314`, and `class_runtime_test.go` `1955badab1196ff955ec6b982a325a9955c46a1f`. The constructor still swaps shared `Variables` / `Options`; no scoped evaluation-state frame or dedicated regression tests have landed.
+- [ ] P1 Class Race remains open. Continue the per-invocation state isolation design across construction and bound invocation, preserving nested/reentrant Host callbacks and cleanup ownership; do not use a coarse lock across callbacks.
+- [ ] Keep all 197 vet diagnostics open for provenance/lifetime review; do not blanket-suppress them.
+- [x] Branch listing still includes `main` and `test/gosub-three-level-loop-boundaries`. No branch deletion was attempted because the available GitHub connector has no branch-delete action.
+- [x] No local Bash checkout is available to the assistant; no Go command was executed by the assistant and no source/test fix is claimed. CI/Actions remain excluded.
