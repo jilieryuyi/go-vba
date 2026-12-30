@@ -1,3 +1,32 @@
+## 2026-12-30 — Verify newest root debug.log at main ebd1374
+
+### Repository and incoming change
+- [x] Verified current branch `main`, HEAD `ebd13743306ff2f9ac68754805996b72a81cac1d` (`debug test`). The only root `debug*.log` is `debug.log`, blob SHA `757da578fd08314239b6bcf65840594d53e8ce35`, 19,790 bytes.
+- [x] Compared HEAD with prior plan commit `47d35e15e957f7e576283f24852e6d42ab13a084`: exactly one file changed, root `debug.log` (4 additions, 4 deletions). No production or test source changes.
+- [x] Log records `git checkout .` and `git pull` as exit 0; pull fast-forwards from `d9dad4b21` to `47d35e15e`.
+- [x] No CI/Actions information was accessed.
+
+### Latest test evidence
+- [x] The only Go command in this log is `go vet ./...`, recorded exit 1.
+- [x] The log contains 197 `possible misuse of unsafe.Pointer` diagnostics, primarily in Windows Automation implementation and test files.
+- [x] There are no `go test` command blocks, package test summaries, or Race detector output in this version. Treat this strictly as missing new test evidence; do not infer a pass or failure.
+- [ ] Keep the vet audit separate from P1. Review each unsafe.Pointer diagnostic in context; do not silence the analyzer globally or apply mechanical casts.
+
+### P1 source status
+- [x] Re-read current `newClassInstanceDefinition`: it still saves/restores shared `EvaluationContext.Variables` and `Options` around field declaration and initialization.
+- [x] The existing `TestReferencedClassLookupSynchronizesWithRegistration` launches 12 concurrent workers, each performing repeated referenced-Class construction/disposal while registration may occur. It exercises both registry publication and the constructor path; prior retained Race logs already exposed the shared Context cursor swap as a separate race.
+- [ ] P1 remains open. This incoming commit contains no source/test changes and no new Race evidence.
+- [ ] Continue the broader scoped-execution design: isolate per-invocation cursors while retaining shared immutable registries and the original Context's lifecycle admission, cleanup dependency registry, resource ownership, and rollback behavior. Existing `executionFrame` only owns statement/control-flow state and is not a complete execution binding.
+- [ ] Account for the additional shared swap sites already identified: module declaration staging, `ExecuteModule`, project procedure argument binding, and Class construction. Preserve Host callback reentrancy; no broad lock may span user/Host code.
+- [ ] Keep Class regression coverage in `internal/interpreter/class_runtime_test.go`; cover simultaneous construction, nested construction, Host callback reentry, and rollback.
+
+### Execution boundary and next gate
+- [x] This review used remote GitHub reads only. No local Bash checkout or Go execution environment is exposed; no source edits, gofmt, or tests are claimed.
+- [ ] Implementation and validation remain blocked on a Bash-capable checkout of current `main`. Required evidence: focused Class Race test repeated with zero warnings, interpreter Race suite, then fresh `go test ./... -count=1 -timeout=300s`. Keep the user's test commands as plain Go commands without shell exit-code wrappers.
+- [ ] Investigate the 197 vet findings separately after P1's race is reproducibly covered; preserve Windows/Go 1.26.5 compatibility.
+
+---
+
 ## 2026-12-30 — Recheck debug.log and broaden execution-state audit (main d9dad4b)
 
 ### Repository and latest user log
