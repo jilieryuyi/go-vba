@@ -9,20 +9,12 @@ Already up to date.
 
 ===== exit 0 =====
 
-===== C:\Program Files\Git\bin\bash.exe -c go test ./... -timeout=300s =====
-ok  	github.com/jilieryuyi/go-vba	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/ast	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/interpreter	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/lexer	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/parser	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/project	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/semantic	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/source	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/token	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/typelib	(cached)
+===== C:\Program Files\Git\bin\bash.exe -c go test ./... -timeout=300s11 =====
+invalid value "300s11" for flag -timeout: parse error
+usage: go test [build/test flags] [packages] [build/test flags & test binary flags]
+Run 'go help test' and 'go help testflag' for details.
 
-===== exit 0 =====
+===== exit 2 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go vet ./... =====
 internal\runtime\automation_bstr_windows.go:90:36: possible misuse of unsafe.Pointer
