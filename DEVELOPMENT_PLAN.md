@@ -25562,3 +25562,36 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [x] Checked `/workspace`, `/workspaces`, `/tmp`, and `/root`; no local `go-vba` checkout is available. Go 1.23.2 is installed, but no repository worktree exists, so no Go command could be run against this project and no production/test source was changed.
 - [ ] Implementation and independent Go verification remain blocked by the unavailable local checkout. Test outcomes above are transcribed from the committed log, not independently reproduced.
 - [x] Work remains on `main`; no branch creation/switch. No CI inspection.
+
+
+---
+
+## 2026-12-31 — Reconcile root debug.log (main 4235825); root-package Race regression
+
+### Incoming repository state
+- [x] Incoming `main` HEAD: `42358256bd39fa7a3db67b6d98c649b5a1e8e236` (`debug test`), parent `95b6f23bba56843bb8522ec942342a01e8b740bc`.
+- [x] Root enumeration finds exactly one `debug*.log`: `debug.log` (20,829 bytes; blob `59a4cea5f7cf117a9484d1c73ca72e10b8ce464f`).
+- [x] Incoming commit changes only `debug.log`; pull step advances from `ec81e42c9` to `95b6f23bb`, a plan-only commit. No production or test source changed.
+
+### Latest committed log results
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages report success, but all are `(cached)`. Not a fresh full-suite run.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation implementation/tests; separate from P008.
+- [ ] `go test -race -timeout=60s`: exit 1 after 33.698s. Root package test `TestRecoveryLeaseMarkerPublishRejectsReplacementRoot` fails at `host_argument_test.go:22833` with `publisher accepted replacement root`. This is a new root-package Race-run regression/failure, not an interpreter P008 report.
+- [ ] No focused `internal/interpreter` Race command or Race Detector data-race report appears in this log. The failure is an assertion failure, not a reported data race.
+
+### Failure triage
+- [x] Read the failing test. It creates a directory, captures its `os.FileInfo` identity, renames that directory, creates a replacement directory at the original path, then expects `publishRecoveryLeaseMarkerAtRoot` to reject the replacement and leave it untouched.
+- [ ] The assertion means the publisher accepted a root whose path now names a different directory identity. The relevant implementation is in the recovery-lease marker publication helper; inspect platform-specific identity/open/rename semantics before changing it.
+- [ ] Do not weaken the test or infer a specific platform bug from the assertion alone. Reproduce the focused test, inspect helper and platform implementation, and add/adjust tests for replacement-root rejection and no side effects.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. Incoming commit changes only the log.
+- [ ] Prior source review still found the constructor swapping shared Context `Variables` / `Options` and restoring them in a defer; no invocation-local frame implementation is evidenced here.
+- [ ] The root-package failure does not resolve or directly establish the P008 interpreter race. Require dedicated interpreter Race repetition after implementation.
+
+### Work performed this iteration
+- [x] Read the complete sole root `debug.log`, enumerated root `debug*.log` matches, and compared the incoming commit with its parent.
+- [x] Inspected the failing test body; it specifically validates rejection of a replaced root directory and checks the replacement remains empty.
+- [x] Checked common local workspace roots; no local `go-vba` checkout was found. Go 1.23.2 is installed, but there is no project worktree, so no independent reproduction or source edit was possible.
+- [ ] No Go command was independently executed; results are from the committed log. No production/test source changed.
+- [x] Work remains on `main`; no branch creation/switch. No CI inspection.
