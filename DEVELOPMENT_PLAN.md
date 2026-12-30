@@ -24028,3 +24028,35 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 ### Execution boundary
 - [x] Reviewed the full current root `debug.log`, incoming commit metadata/diff, and current development-plan tail through remote GitHub reads.
 - [ ] This environment still has no Bash-capable local checkout or Go execution facility. No production/test source edit, gofmt, or local test execution was performed in this review; test outcomes above are transcribed from the user's committed log. Keep user-facing test commands as bare Go commands without shell status wrappers.
+
+
+## 2026-12-30 — Focused Race regressions reproduced at 100 iterations (main 8dc5ee84)
+
+### Incoming state and log
+- [x] Verified remote main HEAD `8dc5ee8409cf14c0e0a4fac5807ebf79a405f099`, preceded by the user's merge commit `4a5ef4a081ff34c18776761e05b5254a663c8755`; latest incoming commit message is `debug test`.
+- [x] Recursive root-tree inspection finds `debug.log` as the only root `debug*.log`. Read the complete 36,709-byte log; the checkout pulled and merged the preceding plan-only commit before testing.
+- [x] The latest log commit changes the test log, not production or test source. The merge commit records synchronization with the remote plan update.
+
+### Current test evidence
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed (root 25.735s; interpreter 4.102s; runtime 4.915s; all other listed packages passed).
+- [x] `go test -race -timeout=60s`: exit 0 for the root package (36.361s). This command is not the full repository race suite and does not override the focused failures below.
+- [ ] `go vet ./...`: exit 1; the same class of Windows Automation `possible misuse of unsafe.Pointer` diagnostics remains across production and test files. Continue call-site review; do not suppress the diagnostics wholesale.
+- [ ] `go test -race -run '^TestFileMutationReceiptStoreRejectsBackingDirectoryReplacedByDirectory$' -count=100 -timeout=180s`: exit 1; repeated failures at `host_argument_test.go:21154`, `Load accepted replacement directory: govba: mutation receipt not found`.
+- [ ] `go test -race -run '^TestRecoveryLeaseMarkerPublishRejectsReplacementRoot$' -count=100 -timeout=180s`: exit 1; repeated failures at `host_argument_test.go:22833`, `publisher accepted replacement root`.
+- [ ] `go test -race ./internal/interpreter -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -timeout=180s`: exit 1; Race Detector reports concurrent reads/writes of shared EvaluationContext state in `newClassInstanceDefinition` at `class_runtime.go:1931-1935`, reached through `newReferencedClassInstanceInTarget`.
+
+### Assessment
+- [x] The full ordinary suite remains green, but it does not cover the three focused concurrency/security regressions. The 100-count runs reproduce all three independently; none can be marked fixed.
+- [x] The root-only Race command passes, but the two root replacement tests fail under their own focused Race runs. Do not infer that root identity is safe from the root package baseline.
+- [x] The Class report directly confirms the previously identified shared-context mutation race. A constructor-only lock or broad lock held across VBA/Host callbacks is not an acceptable final design.
+- [ ] No new source-level fix is evidenced by this log. Preserve the replacement-root typed-error and untouched-sentinel invariants, and preserve the Class regression test's concurrency pressure.
+
+### Next implementation priorities
+1. **P1 — Root identity:** design a shared lifetime-pinned root-directory abstraction with explicit ownership, Close, and concurrent-operation semantics. Migrate the receipt store first, then the recovery marker publisher; perform namespace operations relative to the pinned identity rather than reopening the configured path and comparing stale FileInfo. Cover replacement, rename, symlink substitution, concurrent use, and close behavior.
+2. **P1 — Class construction:** inventory all direct `EvaluationContext.Variables` and `Options` accesses on the class construction path. Introduce invocation-scoped execution bindings while retaining lifecycle admission, cleanup dependencies, resource ownership, and shared registries on the original context. Add nested-construction, callback-reentry, and rollback coverage.
+3. **P1/P2 — vet:** review Windows Automation unsafe-pointer sites individually, documenting pointer lifetime, ownership, and COM reference rules; avoid blanket suppression.
+4. After each coherent implementation, run gofmt, the corresponding focused regression at high count, relevant package Race tests, and a fresh full suite. Do not change test expectations to obtain a green result.
+
+### Execution boundary
+- [x] Reviewed the complete latest `debug.log`, remote main history/tree, and current plan tail.
+- [ ] This environment still has no Bash-capable local checkout or Go execution facility. No production/test source patch, gofmt, or local test execution was performed in this review; the test outcomes above are transcribed from the user's committed log. User-facing test commands must remain plain Go commands without shell status wrappers.
