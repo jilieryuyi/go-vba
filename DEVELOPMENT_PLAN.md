@@ -1,3 +1,33 @@
+## 2026-12-30 — Reconfirm Class-construction race and audit current implementation (main 6366ef4)
+
+### Repository and incoming test log
+- [x] Verified branch `main`, HEAD `6366ef45cc96f323a32def5eb37c152588cb1323`, parent `82d2e520d0a1cc25f675b9797c420349f93a949e`.
+- [x] The incoming commit changes only root `debug.log` (52 additions, 52 deletions); it contains no production or test source changes. The root log blob is `eb9cef15cfb013e5178645d2fb30aaad225b2a4f` (33,658 bytes, 471 lines). No CI/Actions information was accessed.
+- [x] The log records a successful fast-forward pull from `aef8b08d2` to `82d2e520d`.
+
+### Latest test evidence
+- [x] `go test -timeout=60s`: exit 0, PASS (about 20.9s).
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all listed packages report `ok`.
+- [x] `go test -race -timeout=60s`: exit 0, root package PASS (about 33.8s); this does not cover the interpreter race below.
+- [x] `go test -race ./internal/interpreter -run 'TestReferencedClassLookupSynchronizesWithRegistration' -count=20 -timeout=300s`: exit 1. The run still emits multiple Race detector warnings and fails with `race detected during execution of test`.
+- [x] The latest trace still points to `newClassInstanceDefinition` at `class_runtime.go:1931-1935`, including reads/writes and deferred restoration, reached via `newReferencedClassInstanceInTarget` and the concurrent test workers.
+- [x] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation source and test files. The bare `go vet` command exits 0 but is not the all-packages check.
+
+### Source audit and P1 implementation direction
+- [x] Re-read current `class_runtime.go`, `project_execution.go`, and the regression test at the exact `main` HEAD. The constructor still saves shared `c.Variables`/`c.Options`, replaces them with instance-local values, and restores them in a defer. The test deliberately runs 12 workers against the same EvaluationContext while registration occurs concurrently.
+- [x] The class registry mutex only protects lookup/publication of the class definition; it does not serialize or isolate the subsequent constructor execution-state swap. The operation/lifecycle admission in the constructor likewise does not make these mutable execution bindings invocation-local.
+- [ ] P1 remains open and reproducible. Do not add a constructor-only mutex as the final fix: it would serialize only this entry point and would not solve reentrant/nested execution or the other shared swap sites.
+- [ ] Implement a scoped execution-binding/frame abstraction that carries the mutable per-invocation execution state needed by Class field declarations and `Class_Initialize`; trace and migrate the related shared-state swaps in module declaration staging, `ExecuteModule`, and project procedure argument binding. Keep lifecycle admission, cleanup dependency registration, and owned-resource tracking on the Context rather than copying them into a frame.
+- [ ] Preserve nested construction, Class_Initialize, Host callback reentrancy, failure rollback, and Close admission semantics. Do not shallow-copy `EvaluationContext`; do not hold a broad lock while executing VBA or Host callbacks.
+- [ ] Add regression coverage for concurrent construction, nested construction, Host callback re-entry, and rollback. Require a clean focused Race run before the interpreter Race suite and full suite can close P1.
+- [ ] Audit the 197 vet findings separately, one unsafe conversion at a time; do not blanket-suppress diagnostics.
+
+### Execution boundary
+- [x] This round used remote GitHub reads and source inspection only. The assistant environment has no local Bash checkout, so no source patch, gofmt, or tests were performed by the assistant. Test outcomes are taken from the user's committed `debug.log`.
+- [ ] Keep user-facing test commands as plain Go commands without shell exit-code wrappers.
+
+---
+
 ## 2026-12-30 — Inspect focused Race failure in newest root debug.log (main aef8b08)
 
 ### Repository and incoming change
