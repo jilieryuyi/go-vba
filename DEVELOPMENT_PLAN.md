@@ -1,3 +1,31 @@
+## 2026-12-30 — Review latest debug log commit 868d5e74
+
+### Repository and log verification
+- [x] Rechecked repository history and branches. Latest `main` HEAD is `868d5e74705cd8d90288cfc6e51c104ca1f5a86d` (`debug test`), parent `bafd3bbff7ebd3e0db1a7313b92cd162375a96f4`. The only other listed branch remains `test/gosub-three-level-loop-boundaries`; this work stayed on `main` and did not touch that branch.
+- [x] Compared the new commit against its parent: exactly one file changed, root `debug.log` (89 additions and 89 deletions); no source or test implementation changed.
+- [x] Root contains one matching `debug*.log`: `debug.log` (blob SHA `f92ef863f9b25daf1edf934fe27f0ac86137d17f`, 46,149 characters). No numbered debug logs are present.
+- [x] Did not inspect or use CI/Actions results.
+
+### Latest debug.log results
+- [x] `go test ./... -timeout=300s`: all packages report success, but every package is marked `(cached)`; this is not fresh full-suite verification.
+- [x] `go test ./internal/interpreter -race -count=1 -timeout=240s`: exit 1; `TestReferencedClassLookupSynchronizesWithRegistration` fails with six Race warning blocks.
+- [x] `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=1 -v -timeout=180s`: exit 1; same test fails with six Race warning blocks. Across both Race invocations the log contains 12 `WARNING: DATA RACE` blocks. Stacks continue to identify `newClassInstanceDefinition` at `class_runtime.go:1931-1935`, including reads/writes and deferred restoration of the same Context fields.
+- [x] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics. This remains a separate backlog item, not part of the P1 Class race fix.
+
+### Source-level confirmation and next work
+- [x] Re-read the current `EvaluationContext` definition. `activeExecutionFrames` and `activeProcedureInvocations` are atomic activity counters, not per-invocation execution-state storage. The Context still holds shared mutable cursors including `Variables`, `Options`, procedure/module maps, current module, declaration scope, current object, With stacks, and error/call state. Its own comments describe several legacy execution cursors as shared state.
+- [x] Re-read `newClassInstanceDefinition`: it still performs `previousVariables, previousOptions := c.Variables, c.Options`, replaces both shared fields with the new instance's fields/options, and restores them in a defer. Field declaration/default/type resolution and initialization continue under that redirected Context. This directly matches the race detector's read/write and deferred-restore stacks.
+- [ ] P1 remains unresolved. Do not treat the race as fixed and do not add a constructor-only mutex as the final design. Continue tracing every consumer of Context execution cursors and the bound class invocation path; design scoped/reentrant invocation state that also preserves nested construction, `Class_Initialize`, Host callback reentrancy, and cleanup ownership.
+- [ ] Keep regression coverage in `internal/interpreter/class_runtime_test.go`; avoid one-off test files.
+- [ ] No Go tests were run by this assistant: there is still no local checkout in the available environment, and the earlier clone failed because `github.com` could not be resolved. Results above are from the user's committed log. No production or test source was changed in this pass.
+
+Next user-side command:
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=1 -v -timeout=180s
+```
+
+---
+
 ## 2026-12-30 — Review latest debug test commit d784a978
 
 ### Repository state and scope
