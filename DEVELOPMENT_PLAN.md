@@ -1,3 +1,29 @@
+## 2026-12-30 — Inspect latest root debug.log at main fe61fa8
+
+### Repository state
+- [x] Verified the repository's current development branch is `main`, HEAD `fe61fa8820ecfb2656a1f5b50c83b5684c88261f` (`debug test`). The branch list also contains `test/gosub-three-level-loop-boundaries`; it was not checked out, used, or modified.
+- [x] Compared current HEAD with the previous plan commit `f5e22082471d87bae77cec2341bfc3ce684902aa`: the intervening user commit changes only root `debug.log` (6 additions, 665 deletions); no production or test source changed.
+- [x] Current root has one matching file, `debug.log` (blob SHA `0d2003e480de5a688e46d7c6b028c09f23b5d282`, 19,789 bytes). No CI/Actions information was accessed.
+
+### What the current log actually establishes
+- [x] `git checkout .` is recorded as exit 0.
+- [x] `git pull` is recorded as exit 0 and fast-forwarded the user's checkout from `cda3b8a20` to `f5e220824`, bringing in the preceding plan-only commit.
+- [x] The only Go command retained in this version of the log is `go vet ./...`; it exits 1 and reports 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation code and tests.
+- [x] The current log no longer contains the previous full-suite or Race test command/output blocks: the commit diff removes 665 lines, including those prior test results. Therefore this log provides no new evidence that either `go test ./...` or the Class Race regression was rerun this round. Do not infer a pass or failure for tests from their absence.
+- [ ] The 197 vet diagnostics remain an independent audit item. Do not blanket-suppress them or conflate them with the Class construction race.
+
+### Class race status and implementation gate
+- [x] Rechecked current `newClassInstanceDefinition`: it still temporarily replaces shared `c.Variables` and `c.Options` with instance-specific values and restores them in a defer. The production implementation and regression test are unchanged by the latest debug-only commit.
+- [ ] P1 Class-construction race remains open based on the last retained Race evidence. This round's shortened log does not provide a new Race result.
+- [ ] A safe implementation still requires tracing and isolating invocation-scoped state across field/default/type resolution, nested construction, `Class_Initialize`, Host callback reentrancy, and rollback, without copying the Context lifecycle/cleanup registries or holding a coarse lock across reentrant callbacks.
+- [ ] Keep regression additions in `internal/interpreter/class_runtime_test.go`; cover concurrent construction, nested/reentrant construction, and failure cleanup.
+
+### Execution boundary
+- [x] This review used remote GitHub reads only. There is no Bash-capable local checkout exposed in this execution environment, so no local Go tests, gofmt, production/test source edits, or source implementation commit are claimed.
+- [ ] Next implementation/verification must run in a Bash-capable checkout of current `main`. Preserve test output and exit codes in the next `debug*.log`; require the focused Race regression to pass with zero warnings, then run interpreter Race and fresh `go test ./... -count=1 -timeout=300s`.
+
+---
+
 ## 2026-12-30 — Reconcile latest main debug.log at cda3b8a
 
 ### Repository and verification evidence
