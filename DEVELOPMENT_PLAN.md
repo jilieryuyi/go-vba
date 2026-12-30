@@ -25474,3 +25474,33 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No Go command was independently executed and no production/test source was modified in this session. Log outcomes are repository-provided test records, not independent reproduction.
 - [ ] Invocation-local frame migration and fresh Go verification remain blocked by the unavailable local checkout.
 - [x] Work remains on `main`; no branch creation or switching. No CI inspection.
+
+
+## 2026-12-31 — Reconcile debug.log on main 74b0f1e; cached tests and root-only race check
+
+### Incoming repository state
+- [x] Incoming `main` HEAD: `74b0f1e30dc8d7c3df05574f2519e5a0bb3bbdf0` (`debug test`), parent `30ef8aadcc362b13678b4fa982e5bf1e8d5a8e50`.
+- [x] Commit diff contains only `debug.log`; no production or test source changes.
+- [x] Root enumeration finds exactly one matching file: `debug.log` (20,676 bytes; blob `32e8a292f25eec954fcf4e1d9c49c25269b32ff0`).
+- [!] The existing plan's leading entries refer to later-looking `main` commits (for example `85baaa4`) that are not ancestors of the currently reported HEAD. Treat those historical entries as retained plan history, not evidence about this incoming commit; reconcile from the actual branch pointer and commit parent each iteration.
+
+### Latest committed log results
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages pass, but every package reports `(cached)`. This is not a fresh uncached suite run.
+- [ ] `go vet ./...`: exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics, concentrated in Windows Automation implementation and tests. Keep this separate from P008.
+- [x] `go test -race -timeout=60s`: exit 0 for the root package only (34.843s). It does not cover `internal/interpreter` and cannot clear the known interpreter race.
+- [ ] No `go test -race ./internal/interpreter` or focused constructor Race repetition is present in this log.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%; the incoming commit changes only the diagnostic log.
+- [x] Re-read `internal/interpreter/class_runtime.go`: `newClassInstanceDefinition` still saves `c.Variables` / `c.Options`, assigns instance fields/options into those Context-wide fields, and restores them in a defer. The constructor rollback and cleanup-retry handling remains attached to that defer.
+- [x] Re-read referenced-project construction: `newReferencedClassInstanceInTarget` still resolves the definition under the class-registration mutex, releases that mutex, then calls `target.newClassInstanceDefinition(definition)`. Registry lookup synchronization therefore does not isolate constructor invocation state.
+- [x] Existing `TestReferencedClassLookupSynchronizesWithRegistration` remains present in `class_runtime_test.go`; this log contains no new execution result for it.
+- [ ] Continue the explicit invocation-local frame migration. Preserve nested parent-frame propagation, Host callback / `Class_Initialize` re-entry, rollback errors and panics, cleanup retry, lifecycle admission, and resource ownership. Do not replace the race with a registry lock or a lock held across VBA/Host execution.
+- [ ] Add/run same-Context concurrent constructor, concurrent class-method, nested-constructor, Host re-entry, rollback, and caller-binding restoration Race tests; require focused interpreter Race repetition before completion.
+
+### Work performed this iteration
+- [x] Read the complete root `debug.log`, enumerated all root `debug*.log` matches, and compared the incoming commit with its parent.
+- [x] Rechecked constructor and referenced-class call path plus the existing focused test declaration.
+- [x] Rechecked `/workspace`, `/workspaces`, `/tmp`, and `/root`; no local `go-vba` checkout is available, so no independent Go command or production/test source edit was possible.
+- [ ] No source-level fix and no fresh Go test run were performed in this session; outcomes above are from the committed user-provided log.
+- [x] Work remains on `main`; no branch creation/switch. No CI inspection.
