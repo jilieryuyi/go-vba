@@ -23043,3 +23043,26 @@ After the scoped state migration, rerun the focused test 100 times with zero Rac
 ### Required next validation
 
 After source migration, run the focused Race test 100 times with zero warnings, followed by fresh interpreter Race and relevant package/full tests. Continue using bare Go test commands without shell exit-code wrappers.
+
+
+## 2026-12-30 — Recheck of latest root debug.log (671d90e)
+
+### Test evidence
+
+- [x] Enumerated the current `main` root: exactly one `debug*.log`, `debug.log`, 46,840 bytes / 654 lines, blob SHA `02d0bdf062f2523ad70de7835ceb0fc09907aa18`.
+- [x] Current `main` head is `671d90ea913d0f9f0e31010c905d84e90bbc5df8` (`debug test`); its diff changes `debug.log` only. The log's pull fast-forwards from `7c9f2871e` to `8472e5c5d`, a `DEVELOPMENT_PLAN.md`-only commit. No implementation or test source change is included.
+- [x] `go test ./... -timeout=300s` exits 0, but all 11 packages are `(cached)`; this is not fresh validation.
+- [x] `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics.
+- [x] Focused command `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s` exits 1: 99 PASS, 1 FAIL, and 6 `WARNING: DATA RACE` reports. Race stacks still identify concurrent access in `newClassInstanceDefinition` at `class_runtime.go:1931-1935`.
+
+### Source and remaining work
+
+- [x] Source blob SHAs remain unchanged: `class_runtime.go` `4b9994e36692fb141c7fb120011d3fd0899241b8`, `context.go` `821def2729d3df792cb1adb08910043621047314`, and `class_runtime_test.go` `1955badab1196ff955ec6b982a325a9955c46a1f`. The constructor still swaps shared `EvaluationContext.Variables` / `Options`; no scoped invocation-state frame or targeted regression tests have landed.
+- [ ] P1 Class Race remains unresolved. Continue the per-invocation evaluation-state isolation migration across construction and bound invocation, preserving nested/reentrant callbacks, procedure/static scope, and cleanup ownership. Do not hold a coarse lock across Host/VBA callbacks.
+- [ ] Keep all 197 vet diagnostics open for provenance/lifetime review; do not blanket-suppress.
+- [x] Branch inventory still includes `main` and `test/gosub-three-level-loop-boundaries`. No deletion is claimed; the available GitHub connector has no branch-delete action.
+- [x] No local Bash project checkout is exposed in this environment. No Go command was executed by the assistant and no source/test fix is claimed. CI/Actions remain excluded.
+
+### Required next validation
+
+After the scoped state migration, rerun the focused Race test 100 times with zero warnings, then fresh interpreter Race and relevant package/full tests. Keep test commands as bare Go commands without shell exit-code wrappers.
