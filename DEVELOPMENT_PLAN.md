@@ -22999,3 +22999,25 @@ go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronize
 - [ ] Keep the 197 vet diagnostics open for provenance/lifetime review; do not blanket-suppress them.
 - [x] Branch listing still includes `main` and `test/gosub-three-level-loop-boundaries`; the available connector has no branch-delete operation.
 - [x] No local Bash checkout is available to the assistant; no Go command was executed by the assistant and no source/test fix is claimed. CI/Actions remain excluded.
+
+## 2026-12-30 — Latest root debug.log: one remaining Class Race failure
+
+### Log verification
+
+- [x] Enumerated the main root: debug.log is the only file matching debug*.log. Current blob SHA 8db5bb8fccbf5ef323693c34921b943c0fa2b969, 46,913 bytes / 658 lines.
+- [x] Current main head is 19eddb39b68cf6c6c82acf41bac06b2d27fa9eb8 (debug test). Its commit diff changes debug.log only. The log's git pull fast-forwards from 0f3059429 to 3ca53f54c, the preceding plan-only commit; no production or test source update is included.
+- [x] go test ./... -timeout=300s exits 0, but all 11 packages are marked (cached); this is not fresh validation.
+- [x] Bare go vet exits 0. go vet ./... exits 1 with 197 possible misuse of unsafe.Pointer diagnostics.
+- [x] Focused command go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s exits 1: 99 PASS, 1 FAIL, and 6 WARNING: DATA RACE reports. The failing report still shows concurrent reads/writes and deferred restoration in newClassInstanceDefinition at class_runtime.go:1931-1935.
+
+### Source and branch recheck
+
+- [x] Relevant source blob SHAs remain unchanged: class_runtime.go 4b9994e36692fb141c7fb120011d3fd0899241b8, context.go 821def2729d3df792cb1adb08910043621047314, and class_runtime_test.go 1955badab1196ff955ec6b982a325a9955c46a1f. The constructor still temporarily swaps shared EvaluationContext.Variables/Options; no scoped evaluation-state frame or targeted concurrent/reentrant regression coverage has landed.
+- [ ] P1 Class-construction Race remains unresolved; 99/100 is a failure. Continue with per-invocation evaluation-state isolation across construction and bound invocation, preserving nested/reentrant callbacks and cleanup ownership. Do not hold a coarse Context lock across Host/VBA callbacks.
+- [ ] Keep the 197 vet diagnostics open for provenance/lifetime review; do not blanket-suppress them.
+- [x] Branch enumeration still returns main and test/gosub-three-level-loop-boundaries. The available GitHub connector exposes no branch deletion action; no deletion is claimed.
+- [x] No local Bash project checkout is exposed in this environment. No Go command was executed by the assistant and no source/test fix is claimed. CI/Actions remain excluded.
+
+### Next validation
+
+After the scoped state migration, rerun the focused test 100 times with zero Race warnings, then run fresh interpreter Race and relevant package/full tests. Keep test commands as bare Go commands without shell status wrappers.
