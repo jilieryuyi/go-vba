@@ -24846,3 +24846,32 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No production/test source edit or local Go test execution was performed in this session. This environment exposes remote GitHub repository operations but no local Bash checkout/Go execution facility; the test outcomes above are from the committed user-provided `debug.log`, not independently rerun here.
 - [ ] No CI or GitHub Actions results were inspected.
 - [ ] Keep user-facing test commands as bare Go commands without shell exit-code wrappers.
+
+
+
+## 2026-12-31 — Reconcile incoming root debug.log (main 39a21be); P008 race unchanged
+
+### Repository and log inspection
+- [x] Confirmed latest `main` HEAD is `39a21be924f8054eb183120a9605b7549357fe2c` (`debug test`). Its only changed path is root `debug.log`; no production or regression-test source changed in this incoming commit.
+- [x] Enumerated the recursive root tree: the only root-level `debug*.log` match is `debug.log` (459 lines; blob `33eeebcc3a06cf3910dcade3808164b3d6a5c88a`).
+- [x] Read the complete current log and confirmed the recorded checkout/pull advanced from `07328f8` to `f87f592` before the test commands. This log therefore validates the code state after the plan-only commit `f87f592`, not a newer interpreter source patch.
+
+### Current test evidence from debug.log
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed (root 20.650s, interpreter 1.428s, runtime 2.205s; all remaining packages report `ok`).
+- [ ] `go test -race ./internal/interpreter -timeout=300s`: exit 1; six Race Detector reports culminate in `TestReferencedClassLookupSynchronizesWithRegistration` failing. Read/write stacks still point to `newClassInstanceDefinition` at `class_runtime.go:1931-1935`, called by `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation production and test files.
+- [x] The log also records a bare `go vet` invocation exiting 0. It is not equivalent to `go vet ./...` and does not clear the repository-wide vet gate.
+- [ ] This batch has no focused `-count=100` Race rerun and no new focused Staging Writer, File Mutation Receipt Store, or Recovery Marker Race results. Keep those gates unresolved rather than inferring outcomes.
+
+### P008 source confirmation and next implementation boundary
+- [x] Re-read current `class_runtime.go` around `newClassInstanceDefinition`: it still saves `c.Variables`/`c.Options`, overwrites them with instance fields/class options, and restores them in a defer. The current `executionFrame` remains a control-flow/statement-label frame; it does not provide invocation-local Environment/Options/procedure/module/object bindings.
+- [ ] P008 remains P1 / in progress / 15%. The ordinary suite passing does not change this status because the interpreter Race gate reproduces the same shared-Context mutation.
+- [ ] Continue the planned explicit invocation-binding/frame migration, not a local mutex-only workaround. Preserve nested parent-frame propagation, Host callback re-entry, cleanup/lifecycle ownership, and rollback semantics. Do not use goroutine-ID maps, shallow Context copies, or locks held across VBA/Host callbacks.
+- [ ] Add/retain coverage for concurrent same-Context construction and class methods, nested construction, `Class_Initialize` Host re-entry, rollback, and caller-binding restoration after error/panic; repeat the focused Race test before declaring the constructor path fixed.
+- [ ] Keep the 197 unsafe.Pointer findings as a separate ownership/lifetime audit; do not suppress the analyzer or mechanically rewrite casts.
+
+### Work performed and execution boundary
+- [x] Reviewed current `main` commit metadata, root tree/log, latest plan tail, constructor source, and execution-frame definition.
+- [ ] This session still exposes remote GitHub repository operations but no Bash-capable local checkout or Go execution facility. No production/test source edit, gofmt, or local Go command was performed; all test outcomes above are transcribed from the committed root log.
+- [ ] No CI or GitHub Actions results were inspected.
+- [ ] User-facing test commands remain bare Go commands without shell exit-code wrappers.
