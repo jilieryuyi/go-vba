@@ -5,12 +5,7 @@ Updated 0 paths from the index
 ===== exit 0 =====
 
 ===== git pull =====
-From https://github.com/jilieryuyi/go-vba
-   34e27d1ae..cc24eb32e  main       -> origin/main
-Updating 34e27d1ae..cc24eb32e
-Fast-forward
- DEVELOPMENT_PLAN.md | 30 ++++++++++++++++++++++++++++++
- 1 file changed, 30 insertions(+)
+Already up to date.
 
 ===== exit 0 =====
 
@@ -31,7 +26,7 @@ ok  	github.com/jilieryuyi/go-vba/internal/typelib	(cached)
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
 PASS
-ok  	github.com/jilieryuyi/go-vba	35.783s
+ok  	github.com/jilieryuyi/go-vba	36.734s
 
 ===== exit 0 =====
 
@@ -235,3 +230,7 @@ internal\runtime\automation_typelib_native_windows_test.go:52:15: possible misus
 internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misuse of unsafe.Pointer
 
 ===== exit 1 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go vet =====
+
+===== exit 0 =====
