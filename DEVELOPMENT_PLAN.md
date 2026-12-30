@@ -25083,3 +25083,25 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] P008 remains P1 / in progress / 15%; no implementation progress is claimed from this log-only commit.
 - [ ] No production/test source edit, gofmt, or Go command was independently run in this session; outcomes above are transcribed from the committed log. Remote GitHub access does not provide a local checkout or Bash-capable Go execution environment.
 - [ ] No CI/GitHub Actions results were inspected. Keep user-facing test commands as bare Go commands without shell status wrappers.
+
+
+
+## 2026-12-31 — Reconcile latest debug.log (main dfd35c9); Race verification still omitted
+
+### Repository and log
+- [x] Rechecked remote `main`; latest HEAD is `dfd35c93dd917416a0bcdfa623a93e33dedf9a50` (`debug test`). Its diff changes only root `debug.log`; no production or test source changed.
+- [x] Root contains exactly one `debug*.log`: `debug.log`, blob `f7c63500178bd8d9140836d32771abeb3a4649ca`, 21,324 bytes / 251 lines. Read the complete log.
+- [x] Log setup records fast-forward pull from `04c62946a` to `9951ac945`; that pull updates only `DEVELOPMENT_PLAN.md`.
+
+### Recorded verification results
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages pass (root 21.775s, interpreter 1.453s, runtime 2.252s).
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages pass from cache.
+- [ ] No `go test -race` command or Race Detector report appears in this log; no new evidence that the constructor race is fixed.
+- [ ] No focused Race `-count=100` result is present.
+- [ ] `go vet ./...`: exit 1 with 197 Windows Automation `possible misuse of unsafe.Pointer` diagnostics. Bare `go vet`: exit 0; this is not equivalent to the full-package command.
+
+### P008 status and execution boundary
+- [ ] Current source remains unchanged at the known constructor path: Context-wide `c.Variables`/`c.Options` are replaced and restored in a defer (previously verified at `class_runtime.go:1931-1935`; source blob remains `4b9994e36692fb141c7fb120011d3fd0899241b8`).
+- [ ] P008 remains P1 / in progress / 15%; no implementation progress is claimed from a log-only commit.
+- [ ] No production/test source edit, gofmt, or Go command was independently run in this session; outcomes are transcribed from the committed log. Remote GitHub access does not provide a local checkout or Bash-capable Go execution environment.
+- [ ] No CI/GitHub Actions results were inspected. Keep user-facing test commands as bare Go commands without shell status wrappers.
