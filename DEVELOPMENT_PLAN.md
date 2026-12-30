@@ -25331,3 +25331,26 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] Go implementation and fresh test verification remain blocked by the unavailable local checkout. Results above are transcribed from the repository log, not independently reproduced.
 - [x] Work remains on `main`; no branch creation or switching. No CI inspection.
 
+
+
+---
+
+## 2026-12-31 — Reconcile root debug.log (main a7ab043); no test execution recorded
+
+### Incoming repository state
+- [x] Latest incoming `main`: `a7ab04336e0f7313abae774fa6842e5f4cd7429b` (`debug test`), parent `0955af85d6d4ed2e831a1d5c44ef3812173d32ec`.
+- [x] Root contains one matching file: `debug.log` (20,532 bytes; blob `de2ff7007406f62ff57a2c055e88d75faf4e20f2`).
+- [x] Incoming commit modifies only `debug.log`. The log records successful pull from `6851c37` to `0955af8`, which updated only `DEVELOPMENT_PLAN.md`. It contains no Go test or vet command output in this batch.
+
+### P008 status recheck
+- [ ] Remains P1 / in progress / 15%; this batch has no implementation or test evidence.
+- [x] `class_runtime.go` still swaps shared `EvaluationContext.Variables` and `Options` to constructor state and restores them in a defer.
+- [x] `project_execution.go` still routes referenced class construction through `target.newClassInstanceDefinition(definition)`.
+- [ ] No fresh full-suite test, focused Race test, or vet run is recorded in the new log. Do not interpret the absence of errors as a pass.
+
+### Work performed
+- [x] Read the complete current root `debug.log`, verified its blob and incoming commit diff, and confirmed there is exactly one root `debug*.log` file.
+- [x] Rechecked both constructor implementation and referenced-project call path.
+- [ ] Searched common local workspace roots; no local `go-vba` checkout is available. No Go command was independently run and no Go source/test file was changed.
+- [ ] Invocation-local frame implementation and race verification remain blocked on an executable local checkout. The current batch provides no new correctness evidence.
+- [x] Continue on `main` only; no branch creation or switching. No CI inspection.
