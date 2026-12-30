@@ -25382,3 +25382,33 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] Checked common local workspace roots; no local `go-vba` checkout is available. No Go command was independently run and no production/test source was changed in this session.
 - [ ] Implementation and fresh Go verification remain blocked by the unavailable local checkout. Results above are transcribed from the repository log, not independently reproduced.
 - [x] Work remains on `main`; no branch creation or switching. No CI inspection.
+
+
+---
+
+## 2026-12-31 — Reconcile root debug.log (main 07a47ed); root-only race run, P008 still unverified
+
+### Incoming repository state
+- [x] Latest incoming `main`: `07a47ed0ff12b0e50a2163b626e44c9c39d94ca0` (`debug test`), parent `c224d9c664402907f51c4e6bd19941dfa486ed68`.
+- [x] Root tree contains exactly one matching `debug*.log`: `debug.log` (20,673 bytes).
+- [x] Incoming commit modifies only `debug.log`. Its pull record advances from `eec6b7e4` to `c224d9c6`, which changed only this plan file. No production or test source changed.
+
+### Latest log results
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages report success, but all are marked `(cached)`. This is not a fresh full-suite execution.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation implementation and tests. Keep separate from P008.
+- [x] `go test -race -timeout=60s`: exit 0; root package only, 35.451s. This does not run the interpreter package and does not validate the known P008 race.
+- [ ] No focused interpreter Race command or Race Detector output appears in this log. No new P008 concurrency evidence is available.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. Re-read `class_runtime.go`: constructor still temporarily swaps shared `EvaluationContext.Variables` and `Options`, then restores them in a defer.
+- [ ] Referenced class construction still calls `target.newClassInstanceDefinition(definition)`. The shared-context mutation remains unresolved.
+- [ ] Keep explicit invocation-local frame migration as the implementation target. Preserve nested parent-frame propagation, Host callback re-entry, rollback, cleanup retry, lifecycle admission, and resource ownership. Avoid goroutine-ID maps, shallow Context copies, and locks held across VBA/Host execution.
+- [ ] Completion requires fresh full-suite tests plus focused interpreter Race repetition covering concurrent same-Context construction, concurrent class methods, nested construction, callback re-entry, rollback, and caller binding restoration.
+
+### Work performed
+- [x] Read the complete current root `debug.log`, verified the incoming commit diff, counted the 11 cached package results and 197 vet diagnostics, and identified the root-only Race run.
+- [x] Re-read the constructor's shared state mutation/restoration.
+- [x] Rechecked common workspace roots for a local `go-vba` checkout; none is present.
+- [ ] No Go command was independently executed and no production/test source was modified in this session. Log outcomes are user-provided evidence, not independent reproduction.
+- [ ] Source migration and fresh Go verification remain blocked by the unavailable local checkout.
+- [x] Work remains on `main`; no branch creation or switching. No CI inspection.
