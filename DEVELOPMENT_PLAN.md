@@ -22947,3 +22947,20 @@ go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronize
 - [ ] P1 Class Race remains unresolved. Do not treat 99/100 as a pass. Continue with the scoped per-invocation evaluation-state migration and reentrant/concurrent regression coverage described above; do not hold a coarse lock across Host/VBA callbacks.
 - [ ] Keep the 197 vet diagnostics open for provenance/lifetime review; no blanket suppression.
 - [x] No local Bash checkout is available here; no Go command was executed by the assistant and no source/test fix is claimed. CI/Actions remain excluded.
+
+## 2026-12-30 — Latest debug.log confirms recurring Class construction race
+
+### Log evidence
+
+- [x] Root contains exactly one matching log, debug.log: 48,968 bytes, blob SHA 732372854d9aed3c54480447e9c98783561959ad.
+- [x] Current main head is 217e7e743bf8c483804d6f8ec83366084d3630b0. The commit diff changes debug.log only; the logged pull advances from cafe4265f to 0aaa93ed5, which changed DEVELOPMENT_PLAN.md only. No implementation/test source changes are present in this round.
+- [x] go test ./... -timeout=300s exits 0 but every package is cached; it is not a fresh test run. go vet exits 0. go vet ./... exits 1 with 197 possible misuse of unsafe.Pointer diagnostics.
+- [x] Focused 100-run race command exits 1. The log contains 98 PASS and 2 FAIL occurrences for TestReferencedClassLookupSynchronizesWithRegistration, with 7 WARNING: DATA RACE reports. Reports still point to newClassInstanceDefinition reads/writes and deferred restoration at class_runtime.go:1931-1935.
+
+### Code and remaining work
+
+- [x] class_runtime.go, context.go, and class_runtime_test.go blobs are unchanged from the previous inspection (SHAs 4b9994e36692fb141c7fb120011d3fd0899241b8, 821def2729d3df792cb1adb08910043621047314, and 1955badab1196ff955ec6b982a325a9955c46a1f). The constructor still swaps shared Variables/Options; no scoped evaluation-state frame or targeted regression coverage has landed.
+- [ ] Keep P1 Class Race open. The 98/100 result is a failure; do not downgrade severity. Implement per-invocation state isolation across construction and bound invocation while preserving nested/reentrant callbacks and cleanup ownership. Avoid coarse locks across Host/VBA callbacks.
+- [ ] Keep all 197 vet diagnostics open for provenance/lifetime review; do not blanket-suppress them.
+- [x] Branch listing remains main plus test/gosub-three-level-loop-boundaries. The available GitHub connector exposes no branch-delete action, so the extra branch remains.
+- [x] No local Bash checkout is available to the assistant. No Go command was executed by the assistant and no source/test fix is claimed. CI/Actions remain excluded.
