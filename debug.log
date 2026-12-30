@@ -6,11 +6,11 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   54fdb4225..441a8a82c  main       -> origin/main
-Updating 54fdb4225..441a8a82c
+   1ff0ea8b1..fac51e620  main       -> origin/main
+Updating 1ff0ea8b1..fac51e620
 Fast-forward
- DEVELOPMENT_PLAN.md | 29 +++++++++++++++++++++++++++++
- 1 file changed, 29 insertions(+)
+ DEVELOPMENT_PLAN.md | 23773 +-------------------------------------------------
+ 1 file changed, 18 insertions(+), 23755 deletions(-)
 
 ===== exit 0 =====
 
@@ -20,33 +20,30 @@ Fast-forward
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -timeout=60s =====
 PASS
-ok  	github.com/jilieryuyi/go-vba	21.746s
+ok  	github.com/jilieryuyi/go-vba	21.901s
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./... -count=1 -timeout=300s =====
-ok  	github.com/jilieryuyi/go-vba	20.886s
-ok  	github.com/jilieryuyi/go-vba/internal/ast	0.042s
-ok  	github.com/jilieryuyi/go-vba/internal/interpreter	1.391s
-ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.043s
-ok  	github.com/jilieryuyi/go-vba/internal/parser	0.060s
-ok  	github.com/jilieryuyi/go-vba/internal/project	0.052s
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.328s
-ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.236s
-ok  	github.com/jilieryuyi/go-vba/internal/source	0.041s
-ok  	github.com/jilieryuyi/go-vba/internal/token	0.052s
-ok  	github.com/jilieryuyi/go-vba/internal/typelib	0.511s
+ok  	github.com/jilieryuyi/go-vba	23.429s
+ok  	github.com/jilieryuyi/go-vba/internal/ast	0.093s
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	2.519s
+ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.055s
+ok  	github.com/jilieryuyi/go-vba/internal/parser	0.599s
+ok  	github.com/jilieryuyi/go-vba/internal/project	0.614s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	4.548s
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.813s
+ok  	github.com/jilieryuyi/go-vba/internal/source	0.074s
+ok  	github.com/jilieryuyi/go-vba/internal/token	0.073s
+ok  	github.com/jilieryuyi/go-vba/internal/typelib	1.121s
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
---- FAIL: TestFileMutationReceiptStoreRejectsBackingDirectoryReplacedByDirectory (0.01s)
-    host_argument_test.go:21154: Load accepted replacement directory: govba: mutation receipt not found
-FAIL
-exit status 1
-FAIL	github.com/jilieryuyi/go-vba	33.916s
+PASS
+ok  	github.com/jilieryuyi/go-vba	38.554s
 
-===== exit 1 =====
+===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go vet ./... =====
 internal\runtime\automation_bstr_windows.go:90:36: possible misuse of unsafe.Pointer
