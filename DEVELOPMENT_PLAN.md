@@ -1,3 +1,32 @@
+## 2026-12-30 — Recheck newest debug.log; focused Class race remains reproducible (main 54fdb42)
+
+### Repository and incoming change
+- [x] Verified branch `main`, HEAD `54fdb422519ffe98991541cbbbe09a1313656fd7`, parent `ed2dd39dbd0601457df1998a9a55b92a4cdbf7b8`.
+- [x] Root `debug.log` is blob `912e33cda7282252d7fddb475d4280dbf3605871`, 35,788 bytes and 507 lines.
+- [x] The incoming commit modifies only `debug.log` (89 additions, 53 deletions); no production or test source changed. Its recorded pull fast-forwards from `6366ef45c` to `ed2dd39db`. No CI/Actions information was accessed.
+
+### Test evidence in latest log
+- [x] Bare `go vet`: exit 0.
+- [x] `go test -timeout=60s`: exit 0, PASS (19.712s).
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; every listed package reports `ok`, including `internal/interpreter`.
+- [x] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, primarily Windows Automation implementation and tests.
+- [x] `go test -race -timeout=60s`: exit 0 for the root package only.
+- [x] `go test -race ./internal/interpreter -run 'TestReferencedClassLookupSynchronizesWithRegistration' -count=20 -timeout=300s`: exit 1. The focused test still emits multiple `WARNING: DATA RACE` reports and ends with `race detected during execution of test`.
+- [x] Race stacks continue to identify `newClassInstanceDefinition` at `class_runtime.go:1931-1935`, through `newReferencedClassInstanceInTarget` at `project_execution.go:532`, from the 12 concurrent workers in `class_runtime_test.go:303-307`. The traces include concurrent reads/writes, constructor writes, and deferred restore writes.
+
+### Assessment and next gate
+- [ ] P1 Class-construction race remains open and reproduced. Ordinary full-suite success and root-only Race success do not close the interpreter race.
+- [ ] The incoming commit changes no source or tests; no evidence of an implementation fix exists in this round.
+- [ ] Continue with invocation-scoped execution bindings. Keep mutable per-invocation execution state out of shared `EvaluationContext.Variables`/`Options` swaps; keep Context lifecycle admission, cleanup dependencies, and resource ownership Context-scoped. Avoid shallow-copying the Context or holding a broad lock over VBA/Host callbacks.
+- [ ] Preserve nested construction, `Class_Initialize`, Host callback reentrancy, rollback, and Close semantics. Add concurrent/nested/reentrant/rollback regressions; require clean focused Race, then interpreter Race suite and full suite.
+- [ ] Audit the 197 all-packages vet diagnostics independently; do not blanket-suppress `unsafe.Pointer` warnings.
+
+### Execution boundary
+- [x] This round used remote GitHub reads to inspect the branch, log, commit diff, and source/test references. No local Bash checkout was available; no source patch, gofmt, or tests were executed by the assistant. Test outcomes above are transcribed from the user's committed `debug.log`.
+- [ ] Keep user-facing test commands as plain Go commands without shell exit-code wrappers.
+
+---
+
 ## 2026-12-30 — Reconfirm Class-construction race and audit current implementation (main 6366ef4)
 
 ### Repository and incoming test log
