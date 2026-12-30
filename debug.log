@@ -6,11 +6,11 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   ec81e42c9..95b6f23bb  main       -> origin/main
-Updating ec81e42c9..95b6f23bb
+   42358256b..f47eb7442  main       -> origin/main
+Updating 42358256b..f47eb7442
 Fast-forward
- DEVELOPMENT_PLAN.md | 30 ++++++++++++++++++++++++++++++
- 1 file changed, 30 insertions(+)
+ DEVELOPMENT_PLAN.md | 33 +++++++++++++++++++++++++++++++++
+ 1 file changed, 33 insertions(+)
 
 ===== exit 0 =====
 
@@ -231,10 +231,7 @@ internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misus
 ===== exit 1 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
---- FAIL: TestRecoveryLeaseMarkerPublishRejectsReplacementRoot (0.01s)
-    host_argument_test.go:22833: publisher accepted replacement root
-FAIL
-exit status 1
-FAIL	github.com/jilieryuyi/go-vba	33.698s
+PASS
+ok  	github.com/jilieryuyi/go-vba	36.407s
 
-===== exit 1 =====
+===== exit 0 =====
