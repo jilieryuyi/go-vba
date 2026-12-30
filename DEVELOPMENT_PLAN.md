@@ -24399,3 +24399,33 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [x] Reviewed current remote `main`, recursive root tree, complete `debug.log`, current plan tail, and relevant constructor/reference-construction source excerpts.
 - [ ] This session still has no Bash-capable local checkout or Go execution facility. No production/test source patch, gofmt, or local Go command was performed. Test outcomes above are transcribed from the user's committed log, not independently executed here.
 - [ ] Keep user-facing test commands as bare Go commands without shell exit-code wrappers.
+
+
+## 2026-12-31 — Expand Class execution-frame audit from latest Race evidence (main c79789ac)
+
+### Incoming batch and test evidence
+- [x] Verified main HEAD `c79789ac83113665490c41809ff2f7f210cd37b0`; the incoming commit changes only root `debug.log` (+301/-301 lines). Root tree contains exactly one matching root log, `debug.log` (714 lines; blob `67803c48aea3443d805ee177a3ea006e0fd76f57`).
+- [x] Read the complete log. `go test ./... -count=1 -timeout=300s` exits 0 with all 11 packages passing (root 21.502s; interpreter 1.401s; runtime 2.168s; all other packages report `ok`).
+- [ ] `go test -race ./internal/interpreter -timeout=300s` exits 1. Six Race Detector reports occur in the full interpreter run; the failing test is `TestReferencedClassLookupSynchronizesWithRegistration`.
+- [ ] The focused `-count=100` Class Race command exits 1, with two test failures in the captured run and repeated accesses to `Variables`/`Options` at `class_runtime.go:1931-1935`.
+- [ ] `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation production and test files. This is a fresh count from this log.
+- [x] No root-identity focused test results are included in this batch; prior Staging Writer / Receipt Store / Recovery Marker outcomes remain separate gates and must not be inferred from this run.
+
+### Newly mapped execution-state mutation sites
+- [x] Re-read `EvaluationContext` declaration in `context.go:326-455`. The existing `executionFrame` type in `execution_frame.go` owns statement/label/GoSub/resume cursor state only; it does not own the active Environment, ModuleOptions, procedure registry, current module/object, declaration scope, or other mutable invocation state.
+- [x] Confirmed additional temporary shared-context binding sites beyond the constructor:
+  - `RegisterModule` stages declarations by swapping `Variables`, `Options`, `userTypes`, `userTypeIdentities`, and `currentModule` in `context.go:2732-2760`.
+  - `ExecuteModule` swaps `Variables`, `Options`, and `currentModule` in `context.go:3059-3064`.
+  - `invokeProcedureDeclarationWithParent` changes `Variables`, `Options`, `currentModule`, static-local state, resume state, depth, call stack, and project-frame cursor around the procedure activation (`context.go:4612-4673`).
+  - `bindOptionalClassProcedureArgument` temporarily changes caller `Variables`, procedure registry, `Options`, module, and object (`class_runtime.go:4583-4604`).
+  - `classInstance.invokeBoundWithTerminationPermitCleanupLease` changes `Variables`, procedure registry, `Options`, module, declaration scope, and current object (`class_runtime.go:4740-4769`).
+- [x] This proves that removing only the constructor swap is insufficient as a general concurrency design. A class initializer/procedure can re-enter through Host callbacks while these other binding sites are active; an invocation frame must represent the complete lexical/runtime binding view, not just `Variables` and `Options`.
+- [ ] P1 implementation: define an explicit invocation binding/frame abstraction and migrate execution-time reads/writes through it. Keep immutable project registries and lifecycle/cleanup ownership on `EvaluationContext`; keep per-invocation Environment, Options, procedure lookup, current module/object, declaration scope, and control-flow/error state on the active frame. Establish explicit parent-frame propagation for nested calls and Host callback re-entry. Do not use goroutine-ID maps, shallow Context copies, or locks held while executing VBA/Host code.
+- [ ] Stage the migration by first adding frame accessors and converting the constructor + class invocation + optional argument binding paths, then migrate module staging/execution and procedure activation. Add tests for concurrent constructors, concurrent class methods on one Context, nested constructor calls, `Class_Initialize` Host re-entry, failure rollback, and preservation of caller bindings after panic/error.
+- [ ] Keep root-identity/lifetime tasks independent: Staging Writer, File Mutation Receipt Store, and Recovery Marker each retain their own focused Race gates.
+- [ ] Keep the 197 unsafe.Pointer findings as an independent vet audit; classify each cast by ownership/lifetime and do not suppress diagnostics.
+
+### Execution boundary
+- [x] Reviewed full current root log, plan tail, EvaluationContext field declaration, executionFrame definition, constructor, module registration/execution, procedure activation, optional class argument binding, and class method invocation paths.
+- [ ] No Bash-capable local checkout or Go execution facility is exposed in this session. No production/test source edit, gofmt, or local Go command was performed. This audit is a source-level design inventory, not a validated implementation.
+- [ ] User-facing test commands remain bare Go commands without shell exit-code wrappers.
