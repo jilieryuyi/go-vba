@@ -24900,3 +24900,15 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No local Bash-capable checkout/Go execution facility is exposed in this session. No production/test source edits, gofmt, or local test reruns were performed; test outcomes above are from the committed root log.
 - [ ] No CI / GitHub Actions results were inspected.
 - [ ] Keep user-facing test commands as bare Go commands, without shell status wrappers.
+
+
+## 2026-12-31 — Reconcile newest root debug.log (main e9e8536)
+
+- [x] Confirmed main HEAD e9e853654c1c6b2c9bd877026c6080fcec32cd6d; this incoming commit changes only root debug.log. The recursive tree contains one root debug*.log, the 459-line debug.log.
+- [x] Read the complete log. It records pulling 1b33adf..0379fe7 before tests, so this batch tests the existing source after the plan-only commit, not a new implementation.
+- [x] go test ./... -count=1 -timeout=300s: exit 0; all 11 packages passed.
+- [ ] go test -race ./internal/interpreter -timeout=300s: exit 1; TestReferencedClassLookupSynchronizesWithRegistration still reports concurrent access in newClassInstanceDefinition (class_runtime.go:1931-1935), reached through newReferencedClassInstanceInTarget (project_execution.go:532).
+- [ ] go vet ./...: exit 1 with 197 Windows Automation possible misuse of unsafe.Pointer diagnostics. The separate bare go vet command exits 0 and does not clear this gate.
+- [x] Rechecked current source: constructor still temporarily replaces/restores c.Variables and c.Options; executionFrame still owns control-flow state rather than the full invocation environment. No implementation progress is justified.
+- [ ] P008 remains P1 / in progress / 15%. Continue explicit invocation-local binding migration with nested-frame and Host re-entry semantics; do not substitute registry locks, goroutine-ID maps, shallow Context copies, or locks held across VBA/Host execution. Keep the unsafe.Pointer ownership/lifetime audit separate.
+- [ ] No local Bash-capable checkout or Go execution facility is exposed in this session. No production/test source edit, gofmt, or local Go rerun was performed; test results above are from the committed root log. No CI or GitHub Actions results were inspected. Keep user-facing test commands as bare Go commands without shell wrappers.
