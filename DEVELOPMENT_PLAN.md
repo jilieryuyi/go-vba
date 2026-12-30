@@ -1,3 +1,38 @@
+## 2026-12-31 — Reconcile latest debug.log (main dcb9fae); Class constructor race remains
+
+### Repository and incoming batch
+- [x] Confirmed latest `main` commit `dcb9fae1458303fb5f9947acd31e31ffe3944201` (`debug test`), parent `98c252d520957ad1a12692a1da8e239bd26e5eae`.
+- [x] Enumerated root files matching `debug*.log`: only `debug.log` (33,358 bytes; blob `36b0ad1a03718914c5024c14a117d902d14cc983`).
+- [x] Compared the incoming commit with its parent: it changes only `debug.log` (42 additions, 301 deletions; 343 changed lines). No production or test source changed.
+- [x] Confirmed the root contains one `DEVELOPMENT_PLAN.md`. Branch inventory remains `main` plus the pre-existing `test/gosub-three-level-loop-boundaries`; this iteration operated only on `main` and did not create, switch, or modify another branch.
+- [x] The log's checkout/pull record shows tests were run after updating to `98c252d`; the incoming `dcb9fae` commit itself only publishes the resulting log.
+
+### Results recorded in latest root debug.log
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages passed. Root package 23.232s; interpreter 3.068s; runtime 3.933s; all other listed packages report `ok`.
+- [ ] `go test -race ./internal/interpreter -timeout=300s`: exit 1; `TestReferencedClassLookupSynchronizesWithRegistration` fails (0.22s). Six `WARNING: DATA RACE` reports are present in this interpreter Race run.
+- [ ] Race trace remains unchanged in substance: concurrent goroutines read `c.Variables/c.Options` at `class_runtime.go:1931`, write the temporary instance bindings at line 1932, and restore them in the defer at line 1935. The call path is `newReferencedClassInstanceInTarget` at `project_execution.go:532`; the test starts concurrent calls at `class_runtime_test.go:303-307`.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, concentrated in Windows Automation implementation and test files. Keep this separate from the Class execution-binding race; do not blanket-suppress these diagnostics.
+- [x] Bare `go vet`: exit 0.
+- [ ] This batch does not contain a focused `-count=100` Race run. Keep the repeated focused gate outstanding rather than carrying forward the previous batch's result as if it were rerun here.
+- [ ] No new isolated Race gates for Staging Writer, File Mutation Receipt Store, or Recovery Marker are recorded; keep them open.
+
+### P008 — Class construction execution-binding isolation
+- [ ] P008 remains P1 / in progress / 15%; the new batch adds test evidence only and no implementation progress is claimed.
+- [x] Re-read `newClassInstanceDefinition` and the referenced-class call path. The constructor still mutates the shared Context's `Variables/Options` around instance field initialization and restores them in a defer. The existing `classRegistrationMu` protects only class-definition lookup; it does not protect or isolate these execution bindings.
+- [x] The latest trace demonstrates both the overlapping temporary writes and the deferred-restore writes. A registry-only lock or a change limited to referenced-class lookup cannot resolve this shared execution-state race.
+- [ ] Continue mapping invocation-local state consumers across field initialization, `Class_Initialize`, Class member activation, optional argument binding, module declaration staging, `ExecuteModule`, project procedure activation, and same-Context Host callback re-entry before changing the state model.
+- [ ] Preserve Context-owned lifecycle admission, cleanup dependencies, class/module registries, and owned-resource tracking. Avoid whole-Context shallow copies, goroutine-ID maps, and locks held across VBA/Host callbacks.
+- [ ] Preserve nested construction, Host callback re-entry, constructor rollback after errors/panics, caller binding restoration, cleanup retry obligations, and Close admission.
+- [ ] Add/extend regressions in existing interpreter test files. Required gates remain focused Race `-count=100`, full interpreter Race, and full package suite; do not close P008 until all pass.
+- [ ] Keep P001–P007 and independent root-identity / unsafe.Pointer audits open. Existing progress snapshot: P001–P007 at 40%, 80%, 80%, 93%, 45%, 25%, 25%; P008 at 15%; 8 active tasks, 0 complete.
+
+### Execution boundary
+- [x] Reviewed current `main`, all root `debug*.log` files, incoming commit diff, current constructor implementation, and referenced-class lookup path. No CI/Actions information was accessed.
+- [ ] No Go command was independently executed in this environment, and no production/test source was changed. All test and vet outcomes above are transcribed from the committed root `debug.log`; they are not assistant-run validation.
+- [ ] Continue to expose user-facing test commands as bare Go commands, without shell status or exit-code wrappers.
+
+---
+
 ## 2026-12-31 — Reconcile latest debug.log (main 989445b); Class construction race persists
 
 ### Repository and incoming test batch
