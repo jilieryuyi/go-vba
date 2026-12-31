@@ -26111,3 +26111,34 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No production/test source changed and no Go command was independently executed in this assistant environment; no local checkout is available. Results above are from the committed log, not independent verification.
 - [ ] P008 implementation and fresh local verification remain outstanding; progress remains 15%.
 - [x] Only the existing root plan is updated on `main`; no branch creation/switch and no CI inspection.
+
+
+---
+
+## 2026-12-31 — Reconcile main 330e61c; constructor Race persists, local checkout unavailable
+
+### Repository and log review
+- [x] Latest observed commit on `main`: `330e61cecfcdac6379433f7faeb80a0df29fe5cc` (`debug test`).
+- [x] Compared `0dbc7e8749050ad95a7fec94ad0c4e5222d4df0c` to `330e61cecfcdac6379433f7faeb80a0df29fe5cc`: only root `debug.log` changed (317 additions, 255 deletions); no source or test changes.
+- [x] Read the complete current root `debug.log` (36,971 characters). These are submitted log results, not independently reproduced in this session.
+
+### Latest recorded outcomes
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages pass. Root package: 56.916s.
+- [ ] `go test ./... -count=1 -timeout=60s`: exit 1; timed out after 60s in root package while `TestRecoverStagedCommitRechecksCancellationAfterPayloadLoad` was running. Do not treat this as a full-suite pass.
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; six `WARNING: DATA RACE` reports; `TestReferencedClassLookupSynchronizesWithRegistration` fails. The traces still point to `EvaluationContext.newClassInstanceDefinition` at `class_runtime.go:1931-1935`, reached through `newReferencedClassInstanceInTarget` at `project_execution.go:532`, including the deferred restoration writes.
+- [ ] `go vet ./...`: exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics, concentrated in Windows Automation source and tests.
+- [x] Bare `go vet`: exit 0; this does not supersede the failing package-wide vet run.
+
+### P008 — implementation boundary recheck
+- [ ] Remains P1 / in progress / 15%; this incoming commit contains only the diagnostic log.
+- [x] Re-read the current constructor implementation: it still swaps Context-wide `Variables` and `Options` for instance state and restores them in a defer that also performs constructor rollback cleanup.
+- [x] Re-read `executionFrame`: it owns statement/control-flow state, not the full invocation environment.
+- [x] Re-read public procedure activation: `invokePublicProcedureWithParent` also temporarily mutates Context-wide `currentModule` while binding Optional arguments and activating a procedure. This is another invocation-sensitive shared field that must be included in the ownership inventory; fixing only the constructor's two fields would be incomplete.
+- [ ] Preserve same-Context concurrency, nested calls, Host callback re-entry, constructor rollback/cleanup retry, project-reference parent-frame behavior, and lifecycle admission. Do not add registry-only or broad execution locks, goroutine-ID maps, or shallow Context copies.
+
+### Work performed and environment limitation
+- [x] Attempted a fresh single-branch clone of `main` using Bash; it failed because this environment cannot resolve `github.com` (`Could not resolve host`).
+- [x] Confirmed no local checkout is mounted and the available local toolchain is Go 1.23.2.
+- [ ] No Go command was run independently; no production/test source was changed; no test pass is claimed beyond the submitted log.
+- [ ] Do not attempt a cross-cutting invocation-frame rewrite through isolated remote file replacements without a local checkout and runnable test environment. Restore repository access and a compatible Go toolchain before implementation and Race validation.
+- [x] No branch was created or switched; no CI inspection performed.
