@@ -26229,3 +26229,28 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No local project checkout is available in this environment; no Go command was independently run and no production/test source was modified. The current full-suite result is user-log evidence only and is cached.
 - [ ] Do not perform isolated remote replacements of the interpreter's cross-file invocation state. Resume implementation when a local checkout and runnable user-compatible Go environment are available, so the ownership migration can be validated with focused tests and Race detection.
 - [x] Only this existing plan was updated on `main`; no branch creation/switch and no CI inspection.
+
+
+---
+
+## 2027-01-01 — Reconcile main cc99a8b; constructor Race confirmed, invocation-state inventory expanded
+
+### Repository and root test-log review
+- [x] Confirmed default branch and working target remain `main`. Current observed HEAD: `cc99a8be6afda3fd556c669d1ce6dfdf125b3b59` (`debug test`). Branch search still shows only `main` and the pre-existing `test/gosub-three-level-loop-boundaries`; no branch created or switched.
+- [x] Enumerated the root contents: exactly one matching root diagnostic log, `debug.log`; the sole plan remains `DEVELOPMENT_PLAN.md`.
+- [x] Compared `37cc0051809ee3bd0ccef7c4f5ef4e643ebcc74b` with `cc99a8b`: only `debug.log` changed (445 additions, 1 deletion). No production source, test source, or plan changes were made by the incoming commit.
+- [x] Read the complete current `debug.log`. `git checkout .` and `git pull` exit 0; pull fast-forwards only the plan file from `3c2bfd7` to `37cc005`. `go test ./... -timeout=300s` exits 0 with all 11 package results cached. `go test -race ./internal/interpreter -timeout=60s` exits 1 with six `WARNING: DATA RACE` reports; `TestReferencedClassLookupSynchronizesWithRegistration` fails. `go test ./... -count=1 -timeout=60s` exits 0 with all 11 packages passing uncached. `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation files/tests.
+- [x] The fresh normal suite pass does not clear the independently failing interpreter Race run. The vet findings remain a separate issue and are not part of P008.
+
+### P008 — invocation-state ownership inventory
+- [ ] Remains P1 / in progress / 15%; no production or test source changed this iteration.
+- [x] Re-read the current `EvaluationContext` struct in `internal/interpreter/context.go`. Besides the already known shared `Variables`, `Options`, and `currentModule`, invocation-sensitive mutable state includes `resumeState`, `executeDepth`, `procedureGoSubScope`, `activeGoSubCursor` / its call-depth discriminator, `declarationScope`, `currentStaticLocals`, `currentProcedureStatic`, `currentObject`, `withStack`, `withCellStack`, `withReceiverEvaluationDepth` / its call-depth discriminator, `errState`, `callDepth`, `pendingCallSite`, and `activeProjectFrame`. These fields have different lifetime/ownership rules; do not blindly move all Context fields into one frame.
+- [x] Confirmed direct read/write sites in `context.go`: class constructor swaps `Variables` and `Options`; project/module activation also saves and replaces `Variables`, `Options`, type maps, and `currentModule`; public procedure invocation temporarily sets `currentModule`; procedure execution increments/decrements shared `callDepth` and swaps static-local state; project execution swaps `activeProjectFrame`; structured execution saves and replaces With stacks; error/Resume and GoSub continuation state are also Context fields.
+- [x] Re-read `newClassInstanceDefinition`, `newReferencedClassInstanceInTarget`, `invokePublicProcedureWithParent`, and `TestReferencedClassLookupSynchronizesWithRegistration`. The test intentionally launches 12 workers against one Context; the registry lock protects map lookup/publication only and is released before constructor execution. Constructor execution then races while swapping/restoring Context-wide `Variables` and `Options`.
+- [ ] Next safe implementation boundary is to design an explicit invocation-frame propagation contract and field ownership/lifetime matrix first, then migrate a coherent minimal slice with focused tests. Preserve nested Execute/procedure calls, Class_Initialize and Host callback re-entry, constructor rollback/cleanup retry, caller binding restoration, project-reference frame ownership, GoSub/Resume semantics, and Close admission. Do not use goroutine-ID maps, shallow Context copies, or broad locks held across VBA/Host callbacks.
+
+### Work performed and validation limits
+- [x] Read the complete current root `debug.log`, enumerated root contents, compared the incoming commit, and inspected relevant source and test paths.
+- [ ] No local checkout is available in this environment; no Go command was independently executed and no production/test source was modified. All test outcomes above are from the user's committed log. The uncached normal suite is recorded as passing; the interpreter Race and package-wide vet are recorded as failing.
+- [ ] Because P008 crosses core Context, procedure, class-construction, and execution-frame paths, do not make isolated remote file replacements. Continue implementation when a local checkout and runnable user-compatible Go environment are available.
+- [x] Updated only the existing `DEVELOPMENT_PLAN.md` on `main`; no branch creation/switch and no CI inspection.
