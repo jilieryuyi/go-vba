@@ -1,3 +1,31 @@
+## 2027-01-01 — Reconcile latest root debug.log (main 895a2ac); P008 race remains reproducible
+
+### Repository and root diagnostic log
+- [x] Confirmed current `main` HEAD: `895a2ac326261392cfe14b33b12332d1e0af82bf` (`debug test`), parent `fb836cb43e261ef793bc9fc88f000b8c6a0ecc68`.
+- [x] Confirmed the repository still has only the existing `main` and `test/gosub-three-level-loop-boundaries` branches; no branch was created or switched.
+- [x] Enumerated root entries: `debug.log` is the only root `debug*.log` file (33,286 characters / 455 lines; blob `e12999f4ebb8ef944ceb6fe5e9e6cce9ce6901bb`).
+- [x] Read the complete latest `debug.log`. It records `git checkout .` exit 0 and `git pull` exit 0, fast-forwarding from `6af7a6505` to `fb836cb43`; the pull contains only the preceding `DEVELOPMENT_PLAN.md` update.
+- [x] Compared incoming commit `895a2ac` with its parent: exactly one changed file, root `debug.log` (36 additions, 36 deletions). No production source, test source, or plan content changed in that incoming commit.
+
+### Latest user-provided test outcomes (from complete log; not independently executed here)
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: logged exit 1; interpreter package FAIL after 7.166s. Exactly six `WARNING: DATA RACE` reports; `TestReferencedClassLookupSynchronizesWithRegistration` fails.
+- [x] Race traces still identify concurrent reads/writes in `EvaluationContext.newClassInstanceDefinition` at `class_runtime.go:1931–1932`, deferred restoration at line 1935, and referenced construction through `newReferencedClassInstanceInTarget` at `project_execution.go:532`. The latest log only changes goroutine/address presentation in these reports; it does not indicate a code fix.
+- [ ] `go vet ./...`: logged exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics, predominantly in Windows Automation implementation and test files. Track separately from P008; do not change Go/toolchain or project configuration.
+- [x] `go test ./... -timeout=300s`: logged exit 0; all 11 packages report `(cached)`. This is cached evidence only, not fresh validation of current source.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. The incoming commit changes only the diagnostic log; no production or test implementation landed.
+- [x] Re-read current source: `newClassInstanceDefinition` still temporarily replaces shared `c.Variables` / `c.Options` and restores them in a defer; `newReferencedClassInstanceInTarget` releases `classRegistrationMu` before calling the constructor. The registry lock therefore does not establish invocation-state ownership.
+- [ ] Continue the coherent invocation-state migration across constructor and procedure activation boundaries. Preserve nested construction, `Class_Initialize` Host callback re-entry, caller binding restoration, constructor rollback/cleanup retry, referenced-project parent lineage, GoSub/Resume continuation state, and Close admission ordering. Do not use a constructor-only mutex, global operation serialization, shallow Context copy, goroutine identity, or a lock held across VBA/Host callbacks.
+
+### Work and validation limits
+- [x] Rechecked latest `main`, branch list, complete root log, command boundaries and exit markers, six Race reports, 197 vet diagnostics, cached status of all 11 packages, and latest commit diff.
+- [ ] No coherent local checkout or Bash/Go execution tool is available in this session. No Go command was independently run and no production/test source was modified. All test outcomes above are from the user's committed `debug.log`.
+- [ ] The available GitHub operations do not provide a local multi-file edit/build/test cycle. Do not attempt isolated remote replacement of the cross-module source files. P008 implementation and focused Race validation remain blocked until a coherent local working tree is available.
+- [x] This entry updates only the canonical `DEVELOPMENT_PLAN.md`; no CI information was inspected or used.
+
+---
+
 ## 2027-01-01 — Reconcile latest root debug.log (main 948f4c2); interpreter Race remains reproducible
 
 ### Repository and root diagnostic log
