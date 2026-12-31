@@ -26789,3 +26789,29 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [x] Checked the available execution container for a local `go-vba` checkout; none is present. No Go command was independently run and no production/test source was modified in this session.
 - [ ] Do not use isolated remote file replacement for the cross-cutting interpreter migration. Resume implementation only when a local checkout is available for coherent multi-file edits and focused validation.
 - [x] Stayed on `main`; no branch was created or switched. No CI / GitHub Actions inspection was performed.
+
+
+## 2027-01-01 — Reconcile main 072fdd8; root-package Race passes, interpreter Race remains unverified
+
+### Repository and root diagnostic log
+- [x] Latest observed main HEAD: `072fdd85677b58f436fb7b313763c74d3781d853` (`debug test`). Compared with `f850a3f0431a6c1540781cda83c181823e9b209e`, the only changed path is root `debug.log` (24 additions / 13 deletions); no production source, test source, or plan change in the incoming commit.
+- [x] Read the complete current root `debug.log`: 20,671 bytes, 238 lines, blob `8235fdddf1deb19fe6acbab4ecedc08d3b35496c`. The only confirmed root log is `debug.log`; lookup of `debug1.log` returns 404. The available GitHub file API does not expose a root wildcard listing, so other names are not asserted absent.
+- [x] The log records `git checkout .` exit 0 and `git pull` exit 0, fast-forwarding from `454b62d4b` to `f850a3f04` with only `DEVELOPMENT_PLAN.md` changed.
+
+### Latest user-provided test outcomes (from this log; not independently executed here)
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages report `(cached)`. This is cached output, not fresh validation of the current source.
+- [ ] `go vet ./...`: exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics, primarily in Windows Automation implementation and tests. Keep this audit separate from P008.
+- [x] `go test -race -timeout=60s`: exit 0; root package only, `PASS`, 43.121s. The command has no `./...` or `./internal/interpreter` package argument, so this does not establish that the interpreter package or P008's concurrent referenced-class test passed under Race.
+- [ ] No fresh interpreter-targeted Race result appears in this batch. The previously recorded six DATA RACE reports in `TestReferencedClassLookupSynchronizesWithRegistration` remain the last known targeted evidence; they are historical and not a result of this latest log.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. Current `class_runtime.go` still temporarily replaces shared `c.Variables` / `c.Options` with instance fields / class options and restores them in a defer. `newReferencedClassInstanceInTarget` still routes through `target.newClassInstanceDefinition(definition)`.
+- [ ] Continue the coherent invocation-state ownership migration. Preserve nested construction, `Class_Initialize` Host callback re-entry, caller binding restoration, constructor rollback/cleanup retry, referenced-project parent lineage, and Close admission ordering. Do not substitute a constructor-only mutex, shallow Context copy, goroutine identity, or a lock spanning VBA/Host callbacks.
+
+### Work performed and validation limits
+- [x] Re-read the current root log and verified command scopes, output, and exit markers; counted 197 vet diagnostics and distinguished the root-only Race pass from the still-unverified interpreter Race target.
+- [x] Compared the incoming commit against the prior plan commit; only `debug.log` changed.
+- [x] Checked the active execution filesystem; no local `go-vba` checkout or root `debug*.log` files are mounted. No Go command was independently run and no production/test source was modified in this session.
+- [ ] Do not attempt a cross-cutting interpreter refactor through isolated remote file replacement. Resume source implementation when a local checkout is available for coherent multi-file edits and focused validation.
+- [x] Latest observed remote branch is `main`; no branch was created or switched. No CI / GitHub Actions inspection was performed.
+- [x] This plan reconciliation is documentation-only; no Go test command is required.
