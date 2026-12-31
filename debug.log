@@ -10,16 +10,110 @@ Already up to date.
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -timeout=60s =====
-PASS
-ok  	github.com/jilieryuyi/go-vba	48.951s
+panic: test timed out after 1m0s
+	running tests:
+		TestWALWriterLeaseCompetingProcessFailsClosed (0s)
 
-===== exit 0 =====
+goroutine 2132 [running]:
+testing.(*M).startAlarm.func1()
+	C:/Program Files/Go/src/testing/testing.go:2802 +0x354
+created by time.goFunc
+	C:/Program Files/Go/src/time/sleep.go:215 +0x2d
+
+goroutine 1 [chan receive]:
+testing.(*T).Run(0x6e3b3040000, {0x7ff6cd91c45d?, 0x41?}, 0x7ff6cd96c4c8)
+	C:/Program Files/Go/src/testing/testing.go:2109 +0x4c7
+testing.runTests.func1(0x6e3b3040000)
+	C:/Program Files/Go/src/testing/testing.go:2585 +0x3e
+testing.tRunner(0x6e3b3040000, 0x6e3b2ec5c58)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
+testing.runTests({0x7ff6cd8f8577, 0x1c}, {0x7ff6cd8f8577, 0x1c}, 0x6e3b303e000, {0x7ff6cde96780, 0x3e0, 0x3e0}, {0xc2c5a45b689d8794, 0xdfbe30429, ...})
+	C:/Program Files/Go/src/testing/testing.go:2583 +0x4f0
+testing.(*M).Run(0x6e3b303a000)
+	C:/Program Files/Go/src/testing/testing.go:2443 +0x6ac
+main.main()
+	_testmain.go:2032 +0x9b
+
+goroutine 2108 [syscall]:
+syscall.syscalln(0x0?, 0x0?, {0x6e3b30658a0?, 0x3d72?, 0x0?})
+	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
+syscall.SyscallN(0x7ff6ccfc185b?, {0x6e3b30658a0?, 0x1c?, 0x0?})
+	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x1e
+syscall.CreateProcess(0x0?, 0x20002?, 0x18?, 0x18?, 0x1, 0x80400, 0x18?, 0x7ff6ccfa31b3?, 0x6e3b3182808?, 0x6e3b3065a60)
+	C:/Program Files/Go/src/syscall/zsyscall_windows.go:545 +0x148
+syscall.StartProcess({0x6e3b2ea43f0?, 0x7ff6cd8256c0?}, {0x6e3b3016d60, 0x2, 0x2}, 0x6e3b3e10e28?)
+	C:/Program Files/Go/src/syscall/exec_windows.go:441 +0xbd7
+os.startProcess({0x6e3b2ea43f0, 0x30}, {0x6e3b3016d60, 0x2, 0x2}, 0x6e3b3065d48)
+	C:/Program Files/Go/src/os/exec_posix.go:55 +0x2fa
+os.StartProcess({0x6e3b2ea43f0, 0x30}, {0x6e3b3016d60, 0x2, 0x2}, 0x6e3b3065d48)
+	C:/Program Files/Go/src/os/exec.go:272 +0x54
+os/exec.(*Cmd).Start(0x6e3b30231e0)
+	C:/Program Files/Go/src/os/exec/exec.go:733 +0x5ce
+os/exec.(*Cmd).Run(0x6e3b30231e0)
+	C:/Program Files/Go/src/os/exec/exec.go:629 +0x18
+os/exec.(*Cmd).CombinedOutput(0x6e3b30231e0)
+	C:/Program Files/Go/src/os/exec/exec.go:1047 +0x85
+github.com/jilieryuyi/go-vba.TestWALWriterLeaseCompetingProcessFailsClosed(0x6e3b3192a00)
+	D:/github/go-vba/host_argument_test.go:29991 +0x297
+testing.tRunner(0x6e3b3192a00, 0x7ff6cd96c4c8)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
+created by testing.(*T).Run in goroutine 1
+	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
+exit status 2
+FAIL	github.com/jilieryuyi/go-vba	60.307s
+
+===== exit 1 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
-PASS
-ok  	github.com/jilieryuyi/go-vba	54.237s
+panic: test timed out after 1m0s
+	running tests:
+		TestFileStagingStoreCrashMarkerRequiresVerifiedCleanup (0s)
 
-===== exit 0 =====
+goroutine 2392 [running]:
+testing.(*M).startAlarm.func1()
+	C:/Program Files/Go/src/testing/testing.go:2802 +0x605
+created by time.goFunc
+	C:/Program Files/Go/src/time/sleep.go:215 +0x45
+
+goroutine 1 [chan receive]:
+testing.(*T).Run(0xc000228000, {0x140f14940, 0x36}, 0x140f4d7a8)
+	C:/Program Files/Go/src/testing/testing.go:2109 +0xb56
+testing.runTests.func1(0xc000228000)
+	C:/Program Files/Go/src/testing/testing.go:2585 +0x85
+testing.tRunner(0xc000228000, 0xc000043ad0)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
+testing.runTests({0x140edaa56, 0x1c}, {0x140edaa56, 0x1c}, 0xc000224000, {0x140db77e0, 0x3e0, 0x3e0}, {0xc2c5a471dc8c7e9c, 0xdfa5fd8ed, ...})
+	C:/Program Files/Go/src/testing/testing.go:2583 +0x9f8
+testing.(*M).Run(0xc000220000)
+	C:/Program Files/Go/src/testing/testing.go:2443 +0xf4c
+main.main()
+	_testmain.go:2032 +0x165
+
+goroutine 2391 [syscall]:
+syscall.syscalln(0x1000000?, 0x0?, {0xc000043a10?, 0xc00000c598?, 0x200000001?})
+	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
+syscall.SyscallN(0x7fffa0c16f90, {0xc000043a10, 0x2, 0x2})
+	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x45
+syscall.WaitForSingleObject(0x838, 0xffffffff)
+	C:/Program Files/Go/src/syscall/zsyscall_windows.go:1159 +0xe6
+os.(*Process).wait(0xc00020f280)
+	C:/Program Files/Go/src/os/exec_windows.go:28 +0xdb
+os.(*Process).Wait(...)
+	C:/Program Files/Go/src/os/exec.go:346
+os/exec.(*Cmd).Wait(0xc0001d2340)
+	C:/Program Files/Go/src/os/exec/exec.go:930 +0xb0
+os/exec.(*Cmd).Run(0xc0001d2340)
+	C:/Program Files/Go/src/os/exec/exec.go:632 +0x55
+github.com/jilieryuyi/go-vba.TestFileStagingStoreCrashMarkerRequiresVerifiedCleanup(0xc00028e800)
+	D:/github/go-vba/host_argument_test.go:32702 +0x3f2
+testing.tRunner(0xc00028e800, 0x140f4d7a8)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
+created by testing.(*T).Run in goroutine 1
+	C:/Program Files/Go/src/testing/testing.go:2101 +0xb2b
+exit status 2
+FAIL	github.com/jilieryuyi/go-vba	60.129s
+
+===== exit 1 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go vet ./... =====
 internal\runtime\automation_bstr_windows.go:90:36: possible misuse of unsafe.Pointer
