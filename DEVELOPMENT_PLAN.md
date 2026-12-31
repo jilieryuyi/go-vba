@@ -26402,3 +26402,32 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] Do not perform isolated remote replacement of cross-cutting interpreter source. Resume source implementation and focused validation when a local checkout is available to the execution environment.
 - [x] Only the existing `DEVELOPMENT_PLAN.md` is updated for this reconciliation; remain on `main`, do not create/switch branches, and do not inspect CI.
 
+---
+
+## 2027-01-01 — Reconcile main dd23840; repeated interpreter Race unchanged
+
+### Repository and root diagnostic log
+- [x] Confirmed latest observed `main` HEAD: `dd238407a5f3ee08520e0539467429e8f34824c3` (`debug test`), parent `e4895a0291bb7ddfff8b21d288d51dc0c6cb713d`.
+- [x] Compared `e4895a0`.. `dd23840`: only root `debug.log` changed (58 additions, 58 deletions); no production source, test source, or plan changes in the incoming commit.
+- [x] Listed the repository root through the GitHub contents endpoint: the only file matching `debug*.log` is `debug.log` (34,011 bytes; blob `04538419214674e4628dc2395cb88f520c26e5ec`).
+- [x] Read all 470 lines of the current root log. Its `git pull` fast-forwards from `27cb911a2` to `e4895a029`; that commit only updates `DEVELOPMENT_PLAN.md`. Thus this batch still tests the same production/test source as the previous batch; `dd23840` itself only refreshes `debug.log`.
+- [x] Log records `git checkout .` and `git pull` exit 0; these are user-log outcomes, not independently executed here.
+
+### Latest recorded test outcomes (user log; not independently executed here)
+- [x] `go test ./... -count=1 -timeout=60s`: exit 0; all 11 packages pass uncached. Root 26.423s, interpreter 1.460s, runtime 2.256s.
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; six `WARNING: DATA RACE` reports; `TestReferencedClassLookupSynchronizesWithRegistration` fails (0.20s; interpreter package 6.979s). Full report confirms concurrent accesses to the shared Context bindings at `class_runtime.go:1931-1932`, plus races involving deferred restoration at line 1935, all through `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] `go vet ./...`: exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics, concentrated in Windows Automation source and tests. This remains separate from P008.
+- [x] `go test ./... -timeout=300s`: exit 0, with all 11 package results cached; not fresh validation.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. No production or test source changed in this incoming commit, and the Race defect is unchanged.
+- [x] Re-read the constructor implementation at `class_runtime.go:1880-1960`: it still saves `c.Variables`/`c.Options`, replaces both with instance bindings, then restores both in a defer. This confirms the source-level shared-state swap remains present.
+- [ ] Do not patch only this constructor with a mutex. The coherent first implementation slice must make the selected evaluation state explicit through constructor setup, nested evaluation, `Class_Initialize`, Host callback re-entry, and caller-state restoration. Keep lifecycle/cleanup and project-lineage ownership distinct; audit persistent Static/class-instance storage separately.
+- [ ] Preserve same-Context concurrent construction, concurrent class methods, nested construction, constructor failure/panic rollback and cleanup retry, caller binding restoration, project-reference parent lineage, GoSub/Resume, and Close admission semantics.
+
+### Work performed and validation limits
+- [x] Enumerated root `debug*.log`, read the complete latest `debug.log`, extracted each test command and exit marker, and inspected all six Race reports plus the constructor implementation.
+- [ ] No local `go-vba` checkout is available in this execution environment. No Go command was independently run and no production/test source was changed. All test outcomes above come from the user's committed log.
+- [ ] Do not make isolated remote replacements of cross-cutting interpreter source. Continue source implementation only when a local checkout is available for coherent edits and focused tests.
+- [x] Updated only this existing `DEVELOPMENT_PLAN.md` on `main`; no branch creation/switch and no CI inspection.
+
