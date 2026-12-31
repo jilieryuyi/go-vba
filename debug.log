@@ -11,13 +11,13 @@ Already up to date.
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -timeout=60s =====
 PASS
-ok  	github.com/jilieryuyi/go-vba	34.499s
+ok  	github.com/jilieryuyi/go-vba	32.543s
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
 PASS
-ok  	github.com/jilieryuyi/go-vba	47.828s
+ok  	github.com/jilieryuyi/go-vba	43.528s
 
 ===== exit 0 =====
 
