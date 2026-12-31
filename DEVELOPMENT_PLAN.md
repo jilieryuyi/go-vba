@@ -27434,3 +27434,30 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No local `go-vba` working tree or Go execution tool is available in this session. No Go command was independently executed and no production/test source was changed; all test outcomes above are from the user's committed `debug.log`.
 - [ ] Do not implement this cross-cutting refactor through isolated remote file replacement. Resume coherent implementation and focused validation when a local checkout is available.
 - [x] No branch was created or switched, and no CI / GitHub Actions information was inspected. Branch enumeration returned `main` and an existing `test/gosub-three-level-loop-boundaries`; neither was modified. Documentation-only reconciliation; no Go test command required.
+
+
+## 2027-01-01 — Reconcile latest debug.log (main 02c9e3a); invocation-state race unchanged
+
+### Repository and log
+- [x] Latest observed `main` HEAD before plan reconciliation: `02c9e3aa57e053ffc4ecc6c5d7c6e57360c8e447` (`debug test`). Fetched commit diff; only root `debug.log` changed.
+- [x] Read complete root `debug.log`: 33,283 bytes / 455 lines; blob `9b2155a4c979305ee0a6f125f70b0b2dd724686b`. `debug1.log` and `debug2.log` are absent (404).
+- [x] Branch enumeration shows `main` and the pre-existing `test/gosub-three-level-loop-boundaries`; no branch created or switched.
+
+### Latest user-provided test outcomes (log evidence; not independently executed here)
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; interpreter package FAIL after 7.122s. Exactly six `WARNING: DATA RACE` blocks; `TestReferencedClassLookupSynchronizesWithRegistration` fails.
+- [x] Race reports still involve `EvaluationContext.newClassInstanceDefinition` and the shared Context binding fields, with the referenced-project construction path as caller. This is a repeated reproduction, not a fix or new failure class.
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages pass as `(cached)`. Cached evidence only; it does not establish fresh correctness of the current source.
+- [ ] `go vet ./...`: exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics, in Windows Automation implementation/tests. Continue tracking separately; do not adjust Go version/toolchain or project configuration.
+
+### P008 — invocation-state ownership: source-path confirmation
+- [ ] Remains P1 / in progress / 15%. No production or test source changed in the incoming commit; no implementation progress can be claimed.
+- [x] Re-read current `class_runtime.go`, `project_execution.go`, `context.go`, and the targeted regression test. `newClassInstanceDefinition` calls `beginOperation` and defers release, but then temporarily assigns `c.Variables` and `c.Options` to the new instance's state and restores them in a defer. Operation admission/counting does not make those shared fields invocation-local or serialize concurrent operations.
+- [x] `newReferencedClassInstanceInTarget` locks `classRegistrationMu` only to read the registered definition, then unlocks before calling `target.newClassInstanceDefinition(definition)`. Thus the registration lock protects class-map lookup/publication, not the subsequent shared Context state swap; this matches the Race trace and explains why the registration lock cannot solve this race.
+- [x] Existing regression test launches 12 concurrent workers, each repeatedly resolving and disposing referenced class instances while registration occurs. It already exercises the relevant race path; preserve and strengthen it rather than creating redundant fragmented tests.
+- [ ] Required fix remains a coherent invocation-state ownership migration across constructor/procedure execution boundaries, with nested construction, `Class_Initialize` Host callback re-entry, caller binding restoration, rollback/cleanup retry, referenced-project lineage, GoSub/Resume, and Close admission ordering preserved. No constructor-only mutex, shallow Context copy, goroutine identity, or lock spanning VBA/Host callbacks.
+
+### Work performed and limitations
+- [x] Rechecked latest main commit, branches, full root diagnostic log and exit markers; verified exact race warning and vet diagnostic counts; re-read current source and regression-test ranges.
+- [ ] No local `go-vba` working tree or Go execution tool is available in this session. No Go command was independently run; no production or test source was changed. All test results above are from the user's committed root log.
+- [ ] Do not attempt isolated remote source-file replacement for this cross-module change. A coherent local checkout is still required for implementation and focused Race validation.
+- [x] Only the canonical `DEVELOPMENT_PLAN.md` is updated in this reconciliation; no CI information was inspected or used.
