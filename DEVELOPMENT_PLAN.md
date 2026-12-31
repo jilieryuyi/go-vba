@@ -1,3 +1,31 @@
+## 2027-01-01 — Reconcile main 9b13b66; latest debug.log contains cached suite only
+
+### Repository and root diagnostic log
+- [x] Confirmed latest observed `main` HEAD: `9b13b66ae0fa461b96d5bcb5e2c91451ad4d65c5` (`debug test`), parent `e68bc75dfb4402fd7d1e97c6f67e99eeb4af281b`.
+- [x] Enumerated the repository root through the GitHub contents API. Exactly one root `debug*.log` exists: `debug.log` (877 bytes; blob `8dc05b9fd891f11aad7968a3f7cca9948a02b651`). No `debug1.log` or other matching root log is present.
+- [x] Read the complete `debug.log`. It records `git checkout .` and `git pull` as exit 0, with pull reporting `Already up to date.`; these are user-log records, not commands independently run in this session.
+- [x] Compared `9b13b66` with its parent `e68bc75`: the commit changes only `debug.log`, deleting the previous 428-line Race report. No production source, test source, or development-plan content changed in that commit.
+- [x] The existing remote branch inventory includes `main` and a pre-existing `test/gosub-three-level-loop-boundaries`; this iteration remained on `main` and created/switched no branch.
+
+### Latest recorded test outcomes (user log; not independently executed here)
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages report `(cached)`.
+- [ ] The latest log contains no uncached test execution, focused interpreter test, or Race run. The cached result does not revalidate source changes and does not supersede the prior failing Race evidence retained in this plan.
+- [ ] The prior interpreter Race finding remains unresolved in source: `newClassInstanceDefinition` still temporarily replaces shared `EvaluationContext.Variables` and `Options`, then restores them in a defer. The latest source read confirms this same mutation path. Historical logs recorded six Race reports in `TestReferencedClassLookupSynchronizesWithRegistration`, through `newReferencedClassInstanceInTarget`.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%; no production or test implementation landed in the incoming commit.
+- [x] Rechecked the current constructor and referenced-project construction path. Registry lookup is protected by `classRegistrationMu`, but constructor execution follows after releasing that lock; the shared Context binding swap remains outside registry synchronization.
+- [ ] Continue the coherent explicit invocation-state migration. Do not use a constructor-only mutex, shallow Context copy, goroutine identity, or a lock spanning VBA/Host callbacks. Preserve nested construction, `Class_Initialize` re-entry, rollback and cleanup retry, caller binding restoration, project lineage, GoSub/Resume, and Close admission.
+- [ ] Next implementation slice remains a field-level ownership inventory and a coherent state-carrier propagation through constructor, member invocation, optional argument binding, module staging/execution, procedure activation, and Host callback re-entry. Add focused regression tests before widening the migration.
+
+### Work performed and validation limits
+- [x] Read the entire latest root `debug.log`, enumerated all root `debug*.log` entries, inspected the latest commit and its parent, and re-read the current constructor and referenced-class call path.
+- [ ] No local `go-vba` working tree is available in this execution environment. No Go command was independently run and no production/test source was modified. Test outcomes above are only the user's committed log results.
+- [ ] Do not use isolated remote file replacement for this cross-cutting interpreter migration. Resume implementation when a local checkout is available for coherent multi-file edits and focused validation.
+- [x] Updated only this existing `DEVELOPMENT_PLAN.md` on `main`. No CI / GitHub Actions inspection was performed.
+
+---
+
 ## 2026-12-31 — Reconcile latest debug.log (main 85baaa4); six constructor races persist
 
 ### Incoming repository state
