@@ -6,11 +6,11 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   3f02bdf85..f54212917  main       -> origin/main
-Updating 3f02bdf85..f54212917
+   fec828f3d..18c3848e8  main       -> origin/main
+Updating fec828f3d..18c3848e8
 Fast-forward
- DEVELOPMENT_PLAN.md | 21 +++++++++++++++++++++
- 1 file changed, 21 insertions(+)
+ DEVELOPMENT_PLAN.md | 17 ++++++++---------
+ 1 file changed, 8 insertions(+), 9 deletions(-)
 
 ===== exit 0 =====
 
