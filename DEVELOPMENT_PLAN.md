@@ -26431,3 +26431,36 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] Do not make isolated remote replacements of cross-cutting interpreter source. Continue source implementation only when a local checkout is available for coherent edits and focused tests.
 - [x] Updated only this existing `DEVELOPMENT_PLAN.md` on `main`; no branch creation/switch and no CI inspection.
 
+
+
+---
+
+## 2027-01-01 — Reconcile main 32734d1; constructor Race persists and invocation-state swap audit expanded
+
+### Repository and root diagnostic log
+- [x] Confirmed latest observed `main` HEAD: `32734d11375de5d0b06bc6b739524359b071ef53` (`debug test`), parent `a6479dcfacab34e2c1200050d019b349d921a9cb`.
+- [x] Compared the incoming `debug test` commit with its parent: it changes only root `debug.log`; no production source, test source, or plan file changed in this commit.
+- [x] Enumerated the repository root. Matching `debug*.log` files: `debug.log`. The current `debug.log` is 34,011 bytes / 470 lines (blob `3b9d5b656cb28e17e2aedaa87ba80b191ae5ad11`).
+- [x] Read the complete log. Its `git pull` fast-forwards from `dd238407a` to `a6479dcfa`; that intervening commit updates only `DEVELOPMENT_PLAN.md`. Thus this test batch exercises the same production/test source revision as the previous batch; `32734d1` itself only refreshes the diagnostic log. Logged `git checkout .` and `git pull` both exit 0; these are user-log records, not commands independently run here.
+
+### Latest recorded test outcomes (user log; not independently executed here)
+- [x] `go test ./... -count=1 -timeout=60s`: exit 0; all 11 packages pass uncached. Root package 29.781s; interpreter 1.612s; runtime 2.410s.
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; 6 `WARNING: DATA RACE` reports; `TestReferencedClassLookupSynchronizesWithRegistration` fails (0.21s; interpreter package 9.705s). Reports still identify reads/writes at `class_runtime.go:1931-1932` and deferred restoration at `class_runtime.go:1935`, reached via `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, concentrated in Windows Automation source/tests; keep this separate from P008.
+- [x] `go test ./... -timeout=300s`: exit 0, but all 11 package results are cached; this is not fresh validation.
+
+### P008 — invocation-state ownership: expanded source audit
+- [ ] Remains P1 / in progress / 15%; no production or test source change is present in the incoming commit, and the constructor Race remains reproducible in the user's log.
+- [x] Re-read `EvaluationContext` field ownership in `context.go`. Invocation-sensitive fields currently stored on the shared Context include `Variables`, `Options`, `currentModule`, `declarationScope`, `currentStaticLocals`, `currentProcedureStatic`, `currentObject`, `withStack`, `withCellStack`, `errState`, `pendingCallSite`, `callStack`, `callDepth`, `resumeState`, and `activeProjectFrame`. Execution-stream state such as statements, labels, PC, GoSub return stack, and Resume continuation already has a distinct `executionFrame` owner and must not be duplicated into a general invocation object.
+- [x] Found that the constructor swap is not the only Context-wide activation transition. `ExecuteModule` temporarily replaces `Variables`, `Options`, and `currentModule`; `invokeProcedureDeclarationWithParent` changes `currentModule` before constructing its procedure activation; the procedure activation later replaces/restores `Variables`, `Options`, `currentModule`, Static activation pointers, Resume state, depth cursors, call stack, and active project frame. Module registration also temporarily swaps `Variables`, `Options`, type registries, and `currentModule` while staging declarations.
+- [x] The new audit changes the safe migration boundary: replacing only the two fields in `newClassInstanceDefinition` would leave other overlapping invocation transitions on the same shared Context. A constructor-only mutex would not establish isolation and must not be used as the fix.
+- [ ] Before implementation, define an explicit evaluation/invocation-state carrier and trace its propagation through expression evaluation, module execution, procedure activation, class construction, nested calls, `Class_Initialize`, Host callback re-entry, and referenced-project calls. Separate invocation-local bindings from Context-owned registries/lifecycle/cleanup and from the existing `executionFrame` control-flow state.
+- [ ] Audit the read/write paths for `currentObject`, With receiver/cell stacks, error state, call-site spans, call/error stacks, Static activation pointers, and project lineage. Preserve parent/child shadowing and restoration without shared-field swaps. Keep persistent Static storage synchronization as a separate ownership question.
+- [ ] Preserve same-Context concurrent construction, concurrent class methods, nested construction, Host re-entry, constructor rollback/cleanup retry, caller binding restoration, referenced-project parent lineage, GoSub/Resume semantics, and Close admission ordering in focused regression tests.
+
+### Work performed and validation limits
+- [x] Read all of the latest root `debug.log`, checked the root `debug*.log` inventory, compared the incoming commit, and extracted each recorded test command and exit marker.
+- [x] Inspected the current Context field declarations and the relevant source ranges for module-registration staging, `ExecuteModule`, procedure activation, class construction, and referenced-class construction. This confirmed multiple shared Context binding transitions beyond the original constructor race.
+- [ ] The execution container still has no local `go-vba` checkout. No Go command was independently run; no production or test source was modified. All test outcomes above are from the user's committed log.
+- [ ] Do not attempt isolated remote replacement of the cross-cutting interpreter implementation. Continue coherent source migration only when a local checkout is available for multi-file edits and focused validation.
+- [x] Updated only this existing `DEVELOPMENT_PLAN.md` on `main`; no branch creation/switch and no CI inspection.
