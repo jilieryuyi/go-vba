@@ -9,6 +9,80 @@ Already up to date.
 
 ===== exit 0 =====
 
+===== C:\Program Files\Git\bin\bash.exe -c go test -timeout=60s =====
+panic: test timed out after 1m0s
+	running tests:
+		TestHostArgumentTransactionRegistryConformance (0s)
+		TestHostArgumentTransactionRegistryConformance/file (0s)
+
+goroutine 1561 [running]:
+testing.(*M).startAlarm.func1()
+	C:/Program Files/Go/src/testing/testing.go:2802 +0x354
+created by time.goFunc
+	C:/Program Files/Go/src/time/sleep.go:215 +0x2d
+
+goroutine 1 [chan receive]:
+testing.(*T).Run(0x301110b84400, {0x7ff7a5f8e89a?, 0x7ff7a56b2f4e?}, 0x7ff7a5fdb2c0)
+	C:/Program Files/Go/src/testing/testing.go:2109 +0x4c7
+testing.runTests.func1(0x301110b84400)
+	C:/Program Files/Go/src/testing/testing.go:2585 +0x3e
+testing.tRunner(0x301110b84400, 0x301110bc5c58)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
+testing.runTests({0x7ff7a5f68577, 0x1c}, {0x7ff7a5f68577, 0x1c}, 0x301110b8c108, {0x7ff7a6506780, 0x3e0, 0x3e0}, {0xc2c5a3b74e2e2aa8, 0xdfc46f4ed, ...})
+	C:/Program Files/Go/src/testing/testing.go:2583 +0x4f0
+testing.(*M).Run(0x301110cbc140)
+	C:/Program Files/Go/src/testing/testing.go:2443 +0x6ac
+main.main()
+	_testmain.go:2032 +0x9b
+
+goroutine 1587 [chan receive]:
+testing.(*T).Run(0x301110f74c00, {0x7ff7a5f526c7?, 0x7ff7a55da3da?}, 0x301110fd8ea0)
+	C:/Program Files/Go/src/testing/testing.go:2109 +0x4c7
+github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryConformance(0x301110f74c00)
+	D:/github/go-vba/host_argument_test.go:23363 +0xa6
+testing.tRunner(0x301110f74c00, 0x7ff7a5fdb2c0)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
+created by testing.(*T).Run in goroutine 1
+	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
+
+goroutine 1589 [syscall]:
+syscall.syscalln(0x0?, 0x0?, {0x301110fecf38?, 0xbe?, 0x0?})
+	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
+syscall.SyscallN(0x7ff7a5632f9e?, {0x301110fecf38?, 0x5e?, 0x30111106e0c0?})
+	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x1e
+internal/syscall/windows.MoveFileEx(0x301110ed7900?, 0x5e?, 0x1)
+	C:/Program Files/Go/src/internal/syscall/windows/zsyscall_windows.go:455 +0x85
+internal/syscall/windows.Rename({0x301111202070?, 0x0?}, {0x301110ed7900, 0x5e})
+	C:/Program Files/Go/src/internal/syscall/windows/syscall_windows.go:366 +0x86
+os.rename({0x301111202070, 0x6e}, {0x301110ed7900, 0x5e})
+	C:/Program Files/Go/src/os/file_windows.go:260 +0x85
+os.Rename(...)
+	C:/Program Files/Go/src/os/file.go:438
+github.com/jilieryuyi/go-vba.writeHostArgumentTransactionRegistrySnapshot({0x301110ed7900, 0x5e}, {0x301111406000, 0x2cb, 0x300})
+	D:/github/go-vba/host_argument_transaction_registry_file.go:203 +0x51a
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionOperationRegistry).persistLockedWithCommitPoint(0x301110eaa900)
+	D:/github/go-vba/host_argument_transaction_registry_file.go:177 +0x60c
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionOperationRegistry).withMutation(0x301110eaa900, 0x301110fed618)
+	D:/github/go-vba/host_argument_transaction_registry_file.go:230 +0x45
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionOperationRegistry).CompareAndTransition(0x301110eaa900, {0x7ff7a5f53e3f, 0x8}, {0x301110baae10, 0x17}, {_, _}, {_, _}, {0x7ff7a5f54537, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_registry_file.go:295 +0x267
+github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryConformance.func4(0x301110f75000)
+	D:/github/go-vba/host_argument_test.go:23430 +0x20db
+testing.tRunner(0x301110f75000, 0x301110fd8ea0)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
+created by testing.(*T).Run in goroutine 1587
+	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
+exit status 2
+FAIL	github.com/jilieryuyi/go-vba	60.225s
+
+===== exit 1 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
+PASS
+ok  	github.com/jilieryuyi/go-vba	60.597s
+
+===== exit 0 =====
+
 ===== C:\Program Files\Git\bin\bash.exe -c go vet ./... =====
 internal\runtime\automation_bstr_windows.go:90:36: possible misuse of unsafe.Pointer
 internal\runtime\automation_byref_windows.go:148:101: possible misuse of unsafe.Pointer
@@ -213,283 +287,3 @@ internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misus
 ===== C:\Program Files\Git\bin\bash.exe -c go vet =====
 
 ===== exit 0 =====
-
-===== C:\Program Files\Git\bin\bash.exe -c go test -timeout=60s =====
-panic: test timed out after 1m0s
-	running tests:
-		TestHostArgumentTransactionRegistryWALConcurrentReadersObserveCompletePrefixes (0s)
-
-goroutine 2131 [running]:
-testing.(*M).startAlarm.func1()
-	C:/Program Files/Go/src/testing/testing.go:2802 +0x354
-created by time.goFunc
-	C:/Program Files/Go/src/time/sleep.go:215 +0x2d
-
-goroutine 1 [chan receive]:
-testing.(*T).Run(0xfca8a59e200, {0x7ff6d958f82b?, 0x7ff6d8c72f4e?}, 0x7ff6d959b470)
-	C:/Program Files/Go/src/testing/testing.go:2109 +0x4c7
-testing.runTests.func1(0xfca8a59e200)
-	C:/Program Files/Go/src/testing/testing.go:2585 +0x3e
-testing.tRunner(0xfca8a59e200, 0xfca8a44fc58)
-	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
-testing.runTests({0x7ff6d9528577, 0x1c}, {0x7ff6d9528577, 0x1c}, 0xfca8a58e048, {0x7ff6d9ac6780, 0x3e0, 0x3e0}, {0xc2c5a37fb21fc9e4, 0xe00a9cbcd, ...})
-	C:/Program Files/Go/src/testing/testing.go:2583 +0x4f0
-testing.(*M).Run(0xfca8a546140)
-	C:/Program Files/Go/src/testing/testing.go:2443 +0x6ac
-main.main()
-	_testmain.go:2032 +0x9b
-
-goroutine 1019 [sync.Mutex.Lock]:
-internal/sync.runtime_SemacquireMutex(0x7ff6d8be62f9?, 0xf8?, 0x0?)
-	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
-internal/sync.(*Mutex).lockSlow(0xfca8ab60350)
-	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x15d
-internal/sync.(*Mutex).Lock(...)
-	C:/Program Files/Go/src/internal/sync/mutex.go:70
-sync.(*Mutex).Lock(...)
-	C:/Program Files/Go/src/sync/mutex.go:46
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).Entries(0xfca8a41ac60)
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:290 +0x6d
-github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentReadersObserveCompletePrefixes.func1(0x3, 0xfca8a41ac60)
-	D:/github/go-vba/host_argument_test.go:28767 +0xa5
-created by github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentReadersObserveCompletePrefixes in goroutine 1015
-	D:/github/go-vba/host_argument_test.go:28763 +0x28d
-
-goroutine 1018 [sync.Mutex.Lock]:
-internal/sync.runtime_SemacquireMutex(0x7ff6d8be62f9?, 0xf8?, 0x0?)
-	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
-internal/sync.(*Mutex).lockSlow(0xfca8ab60350)
-	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x15d
-internal/sync.(*Mutex).Lock(...)
-	C:/Program Files/Go/src/internal/sync/mutex.go:70
-sync.(*Mutex).Lock(...)
-	C:/Program Files/Go/src/sync/mutex.go:46
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).Entries(0xfca8a41ab00)
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:290 +0x6d
-github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentReadersObserveCompletePrefixes.func1(0x2, 0xfca8a41ab00)
-	D:/github/go-vba/host_argument_test.go:28767 +0xa5
-created by github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentReadersObserveCompletePrefixes in goroutine 1015
-	D:/github/go-vba/host_argument_test.go:28763 +0x28d
-
-goroutine 1017 [syscall]:
-syscall.syscalln(0x0?, 0x0?, {0xfca8a44f618?, 0xbe?, 0x0?})
-	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
-syscall.SyscallN(0x7ff6d8bf2f9e?, {0xfca8a44f618?, 0x5e?, 0xfca8ae4e6c0?})
-	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x1e
-syscall.GetFileAttributesEx(0xfca8a648c60?, 0x0, 0x7ff6d8c466f0?)
-	C:/Program Files/Go/src/syscall/zsyscall_windows.go:750 +0x85
-os.stat({0x7ff6d95126d7, 0x4}, {0xfca8a648c60, 0x5e}, 0x1)
-	C:/Program Files/Go/src/os/stat_windows.go:37 +0x1b9
-os.statNolog(...)
-	C:/Program Files/Go/src/os/stat_windows.go:127
-os.Stat({0xfca8a648c60, 0x5e})
-	C:/Program Files/Go/src/os/stat.go:13 +0x3d
-github.com/jilieryuyi/go-vba.verifyHostArgumentTransactionWALAtDirectory(0xfca8aa0c1f8, {0xfca8a7bea10, 0x6b}, 0xfca8aa0c200, {0x7ff6d95adf48, 0xfca8ac8f030})
-	D:/github/go-vba/host_argument_transaction_registry_wal_fs_windows.go:316 +0x1ce
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).refreshFromDiskIfChanged(0xfca8a41a9a0)
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:335 +0xdd
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).Entries(0xfca8a41a9a0)
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:300 +0x105
-github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentReadersObserveCompletePrefixes.func1(0x1, 0xfca8a41a9a0)
-	D:/github/go-vba/host_argument_test.go:28767 +0xa5
-created by github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentReadersObserveCompletePrefixes in goroutine 1015
-	D:/github/go-vba/host_argument_test.go:28763 +0x28d
-
-goroutine 1016 [sync.Mutex.Lock]:
-internal/sync.runtime_SemacquireMutex(0x7ff6d8be62f9?, 0xf8?, 0x0?)
-	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
-internal/sync.(*Mutex).lockSlow(0xfca8ab60350)
-	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x15d
-internal/sync.(*Mutex).Lock(...)
-	C:/Program Files/Go/src/internal/sync/mutex.go:70
-sync.(*Mutex).Lock(...)
-	C:/Program Files/Go/src/sync/mutex.go:46
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).Entries(0xfca8a41a840)
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:290 +0x6d
-github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentReadersObserveCompletePrefixes.func1(0x0, 0xfca8a41a840)
-	D:/github/go-vba/host_argument_test.go:28767 +0xa5
-created by github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentReadersObserveCompletePrefixes in goroutine 1015
-	D:/github/go-vba/host_argument_test.go:28763 +0x28d
-
-goroutine 1015 [sync.Mutex.Lock]:
-internal/sync.runtime_SemacquireMutex(0x7ff6d957a23a?, 0x40?, 0x0?)
-	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
-internal/sync.(*Mutex).lockSlow(0xfca8ab60350)
-	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x15d
-internal/sync.(*Mutex).Lock(...)
-	C:/Program Files/Go/src/internal/sync/mutex.go:70
-sync.(*Mutex).Lock(...)
-	C:/Program Files/Go/src/sync/mutex.go:46
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).Append(0xfca8a6b6160, {0x1, {0x7ff6d9513e3f, 0x8}, {{0x7ff6d9513d57, 0x8}, {0xfca8a999db8, 0x14}, {0x7ff6d957a23a, 0x40}, ...}})
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:220 +0xb5
-github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentReadersObserveCompletePrefixes(0xfca8a60c400)
-	D:/github/go-vba/host_argument_test.go:28799 +0x4d1
-testing.tRunner(0xfca8a60c400, 0x7ff6d959b470)
-	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
-created by testing.(*T).Run in goroutine 1
-	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
-exit status 2
-FAIL	github.com/jilieryuyi/go-vba	60.367s
-
-===== exit 1 =====
-
-===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
-panic: test timed out after 1m0s
-	running tests:
-		TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendUniqueSequences (1s)
-
-goroutine 2123 [running]:
-testing.(*M).startAlarm.func1()
-	C:/Program Files/Go/src/testing/testing.go:2802 +0x605
-created by time.goFunc
-	C:/Program Files/Go/src/time/sleep.go:215 +0x45
-
-goroutine 1 [chan receive]:
-testing.(*T).Run(0xc000002400, {0x140f41e7b, 0x4e}, 0x140f4db08)
-	C:/Program Files/Go/src/testing/testing.go:2109 +0xb56
-testing.runTests.func1(0xc000002400)
-	C:/Program Files/Go/src/testing/testing.go:2585 +0x85
-testing.tRunner(0xc000002400, 0xc000043ad0)
-	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
-testing.runTests({0x140edaa56, 0x1c}, {0x140edaa56, 0x1c}, 0xc00000a108, {0x140db77e0, 0x3e0, 0x3e0}, {0xc2c5a394740da1b8, 0xdfab42ff1, ...})
-	C:/Program Files/Go/src/testing/testing.go:2583 +0x9f8
-testing.(*M).Run(0xc00013a1e0)
-	C:/Program Files/Go/src/testing/testing.go:2443 +0xf4c
-main.main()
-	_testmain.go:2032 +0x165
-
-goroutine 2121 [sync.Mutex.Lock]:
-internal/sync.runtime_SemacquireMutex(0xc0005a8258?, 0x50?, 0x0?)
-	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
-internal/sync.(*Mutex).lockSlow(0xc00118f748)
-	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
-internal/sync.(*Mutex).Lock(0xc00118f748)
-	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
-sync.(*Mutex).Lock(0x1?)
-	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).Append(0xc0005a8160, {0x1, {0x140ec5ef6, 0x8}, {{0x140ec5df6, 0x8}, {0xc000516060, 0x14}, {0x140f2c898, 0x40}, ...}})
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:220 +0xc5
-github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendUniqueSequences.func1()
-	D:/github/go-vba/host_argument_test.go:28158 +0x265
-created by github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendUniqueSequences in goroutine 1400
-	D:/github/go-vba/host_argument_test.go:28155 +0x668
-
-goroutine 2116 [sync.Mutex.Lock]:
-internal/sync.runtime_SemacquireMutex(0xc00053a258?, 0x50?, 0x0?)
-	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
-internal/sync.(*Mutex).lockSlow(0xc00118f748)
-	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
-internal/sync.(*Mutex).Lock(0xc00118f748)
-	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
-sync.(*Mutex).Lock(0x1?)
-	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).Append(0xc00053a160, {0x1, {0x140ec5ef6, 0x8}, {{0x140ec5df6, 0x8}, {0xc000215c20, 0x14}, {0x140f2c898, 0x40}, ...}})
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:220 +0xc5
-github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendUniqueSequences.func1()
-	D:/github/go-vba/host_argument_test.go:28158 +0x265
-created by github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendUniqueSequences in goroutine 1400
-	D:/github/go-vba/host_argument_test.go:28155 +0x668
-
-goroutine 2118 [sync.Mutex.Lock]:
-internal/sync.runtime_SemacquireMutex(0xc00053a258?, 0x50?, 0x0?)
-	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
-internal/sync.(*Mutex).lockSlow(0xc00118f748)
-	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
-internal/sync.(*Mutex).Lock(0xc00118f748)
-	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
-sync.(*Mutex).Lock(0x1?)
-	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).Append(0xc00053a160, {0x1, {0x140ec5ef6, 0x8}, {{0x140ec5df6, 0x8}, {0xc000215da0, 0x14}, {0x140f2c898, 0x40}, ...}})
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:220 +0xc5
-github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendUniqueSequences.func1()
-	D:/github/go-vba/host_argument_test.go:28158 +0x265
-created by github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendUniqueSequences in goroutine 1400
-	D:/github/go-vba/host_argument_test.go:28155 +0x668
-
-goroutine 2117 [sync.Mutex.Lock]:
-internal/sync.runtime_SemacquireMutex(0xc0005a8258?, 0x50?, 0x0?)
-	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
-internal/sync.(*Mutex).lockSlow(0xc00118f748)
-	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
-internal/sync.(*Mutex).Lock(0xc00118f748)
-	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
-sync.(*Mutex).Lock(0x1?)
-	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).Append(0xc0005a8160, {0x1, {0x140ec5ef6, 0x8}, {{0x140ec5df6, 0x8}, {0xc000215cc8, 0x14}, {0x140f2c898, 0x40}, ...}})
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:220 +0xc5
-github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendUniqueSequences.func1()
-	D:/github/go-vba/host_argument_test.go:28158 +0x265
-created by github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendUniqueSequences in goroutine 1400
-	D:/github/go-vba/host_argument_test.go:28155 +0x668
-
-goroutine 2120 [sync.Mutex.Lock]:
-internal/sync.runtime_SemacquireMutex(0xc00053a258?, 0x50?, 0x0?)
-	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
-internal/sync.(*Mutex).lockSlow(0xc00118f748)
-	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
-internal/sync.(*Mutex).Lock(0xc00118f748)
-	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
-sync.(*Mutex).Lock(0x1?)
-	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).Append(0xc00053a160, {0x1, {0x140ec5ef6, 0x8}, {{0x140ec5df6, 0x8}, {0xc000215f08, 0x14}, {0x140f2c898, 0x40}, ...}})
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:220 +0xc5
-github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendUniqueSequences.func1()
-	D:/github/go-vba/host_argument_test.go:28158 +0x265
-created by github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendUniqueSequences in goroutine 1400
-	D:/github/go-vba/host_argument_test.go:28155 +0x668
-
-goroutine 2122 [sync.Mutex.Lock]:
-internal/sync.runtime_SemacquireMutex(0xc00053a258?, 0x50?, 0x0?)
-	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
-internal/sync.(*Mutex).lockSlow(0xc00118f748)
-	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
-internal/sync.(*Mutex).Lock(0xc00118f748)
-	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
-sync.(*Mutex).Lock(0x1?)
-	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).Append(0xc00053a160, {0x1, {0x140ec5ef6, 0x8}, {{0x140ec5df6, 0x8}, {0xc000516120, 0x14}, {0x140f2c898, 0x40}, ...}})
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:220 +0xc5
-github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendUniqueSequences.func1()
-	D:/github/go-vba/host_argument_test.go:28158 +0x265
-created by github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendUniqueSequences in goroutine 1400
-	D:/github/go-vba/host_argument_test.go:28155 +0x668
-
-goroutine 2119 [runnable]:
-internal/poll.init.func6()
-	C:/Program Files/Go/src/internal/poll/fd_windows.go:211 +0x25
-sync.(*Pool).Get(0x140dae360)
-	C:/Program Files/Go/src/sync/pool.go:155 +0xdc
-internal/poll.(*FD).execIO(0xc0005abe00, 0x72, 0xc000840ed0)
-	C:/Program Files/Go/src/internal/poll/fd_windows.go:279 +0x1a8
-internal/poll.(*FD).Pread(0xc0005abe00, {0xc0003ea98c, 0x4, 0x4}, 0xfc7)
-	C:/Program Files/Go/src/internal/poll/fd_windows.go:726 +0x49e
-os.(*File).pread(...)
-	C:/Program Files/Go/src/os/file_posix.go:39
-os.(*File).ReadAt(0xc0001820c0, {0xc0003ea98c, 0x4, 0x4}, 0xfc7)
-	C:/Program Files/Go/src/os/file.go:162 +0x2fb
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).replayAndRepairTail(0xc000841670)
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:445 +0x290
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).refreshFromDiskIfChanged(0xc0005a8160)
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:366 +0x7df
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).Append(0xc0005a8160, {0x1, {0x140ec5ef6, 0x8}, {{0x140ec5df6, 0x8}, {0xc000215e48, 0x14}, {0x140f2c898, 0x40}, ...}})
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:233 +0x1ff
-github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendUniqueSequences.func1()
-	D:/github/go-vba/host_argument_test.go:28158 +0x265
-created by github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendUniqueSequences in goroutine 1400
-	D:/github/go-vba/host_argument_test.go:28155 +0x668
-
-goroutine 1400 [sync.WaitGroup.Wait]:
-sync.runtime_SemacquireWaitGroup(0x14005c3ff?, 0xb8?)
-	C:/Program Files/Go/src/runtime/sema.go:114 +0x2e
-sync.(*WaitGroup).Wait(0xc002666600)
-	C:/Program Files/Go/src/sync/waitgroup.go:206 +0xc5
-github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendUniqueSequences(0xc000002000)
-	D:/github/go-vba/host_argument_test.go:28167 +0x88f
-testing.tRunner(0xc000002000, 0x140f4db08)
-	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
-created by testing.(*T).Run in goroutine 1
-	C:/Program Files/Go/src/testing/testing.go:2101 +0xb2b
-exit status 2
-FAIL	github.com/jilieryuyi/go-vba	60.332s
-
-===== exit 1 =====
