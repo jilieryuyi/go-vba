@@ -25625,3 +25625,37 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No Go command was independently executed against this repository; all test outcomes above are transcribed from the committed log. No production/test source changed.
 - [ ] Source-level triage/fix for the intermittent replacement-root assertion remains unperformed; absence from this log is not proof of resolution.
 - [x] Work remains on `main`; no branch creation/switch. No CI inspection.
+
+
+---
+
+## 2026-12-31 — Reconcile latest root debug.log (main 4487355); interpreter constructor Race persists
+
+### Incoming repository state
+- [x] Confirmed the repository default branch and current branch ref are `main`; current HEAD is `4487355c09f207ff645a458428a8e29f84c394d8` (`debug test`).
+- [x] Root directory contains one `DEVELOPMENT_PLAN.md` and one `debug.log`; debug log blob is `3a56641e1df8b11c121f1bc8a1f93b8075f8c24d` (33,159 bytes).
+- [x] Latest commit changes only `debug.log`; it contains no production or test source change.
+- [x] No branch was created or switched.
+
+### Latest committed local-test log results (user-provided debug.log)
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages pass, but all package results are marked `(cached)`; this is not a fresh full-suite execution.
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; `TestReferencedClassLookupSynchronizesWithRegistration` fails with six `WARNING: DATA RACE` reports. The stacks identify concurrent reads/writes in `EvaluationContext.newClassInstanceDefinition` at `class_runtime.go:1931-1935`, reached through `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [x] `go vet`: exit 0.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, concentrated in Windows Automation implementation and tests; keep this audit separate from P008.
+- [ ] No focused Race repetition (`-count=100`) or fresh uncached full-suite result is present in this log.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%; the latest incoming commit changes only the diagnostic log, and the constructor's shared Context binding swap/restore remains present in current source.
+- [x] Re-read `newClassInstanceDefinition`: it still assigns instance fields and class options to Context-wide `c.Variables` / `c.Options`, then restores the prior values in a defer. Constructor rollback and cleanup retry are coupled to that defer.
+- [x] Re-read referenced-project construction: registry lookup is protected by `classRegistrationMu`, but construction proceeds after releasing that lock. The registry lock therefore does not isolate invocation state.
+- [ ] Continue the explicit invocation-local frame migration; preserve nested parent-frame propagation, Host callback and `Class_Initialize` re-entry, rollback/panic behavior, cleanup retry, lifecycle admission, and resource ownership. Do not use goroutine-ID maps, shallow Context copies, or locks held across VBA/Host execution.
+- [ ] Add/retain coverage for concurrent same-Context construction, concurrent class methods, nested construction, callback re-entry, rollback, and caller binding restoration. Require focused interpreter Race repetition before completion.
+
+### Work performed this iteration
+- [x] Checked the current `main` ref and latest commit; confirmed no source/test changes in the incoming diagnostic commit.
+- [x] Read the complete current root `debug.log` and extracted command exit statuses, package outcomes, race count, and vet diagnostic count.
+- [x] Re-read the current constructor and referenced-project call path; the previously identified shared-state race is still present.
+- [ ] No production or test source was changed. No Go command was independently executed: this execution environment has no local repository checkout, and a Bash `git clone` attempt could not resolve `github.com`. The test outcomes above are from the committed user-provided log, not independently reproduced.
+- [ ] P008 implementation and fresh local verification remain outstanding. Do not mark P008 complete or increase its 15% progress based on log reconciliation alone.
+- [x] Work remains on `main`; no branch creation/switch. No CI inspection.
+
