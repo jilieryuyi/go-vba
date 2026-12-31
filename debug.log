@@ -11,69 +11,58 @@ Already up to date.
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -timeout=60s =====
 PASS
-ok  	github.com/jilieryuyi/go-vba	49.702s
+ok  	github.com/jilieryuyi/go-vba	56.188s
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
 panic: test timed out after 1m0s
 	running tests:
-		TestStagingCrashBoundarySubprocess (0s)
-		TestStagingCrashBoundarySubprocess/after-temp-create (0s)
+		TestStagingWriterLeaseGenerationsSurviveRootReplacement (0s)
 
-goroutine 1114 [running]:
+goroutine 2331 [running]:
 testing.(*M).startAlarm.func1()
 	C:/Program Files/Go/src/testing/testing.go:2802 +0x605
 created by time.goFunc
 	C:/Program Files/Go/src/time/sleep.go:215 +0x45
 
 goroutine 1 [chan receive]:
-testing.(*T).Run(0xc0001c0000, {0x140ee5ea8, 0x22}, 0x140f4e8b0)
+testing.(*T).Run(0xc000002400, {0x140f16fbb, 0x37}, 0x140f4e8d8)
 	C:/Program Files/Go/src/testing/testing.go:2109 +0xb56
-testing.runTests.func1(0xc0001c0000)
+testing.runTests.func1(0xc000002400)
 	C:/Program Files/Go/src/testing/testing.go:2585 +0x85
-testing.tRunner(0xc0001c0000, 0xc000043ad0)
+testing.tRunner(0xc000002400, 0xc000043ad0)
 	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
-testing.runTests({0x140edaa56, 0x1c}, {0x140edaa56, 0x1c}, 0xc0001be000, {0x140db77e0, 0x3e0, 0x3e0}, {0xc2c5a73b899c8ebc, 0xdfce8a06d, ...})
+testing.runTests({0x140edaa56, 0x1c}, {0x140edaa56, 0x1c}, 0xc00000a108, {0x140db77e0, 0x3e0, 0x3e0}, {0xc2c5a7708eb69b90, 0xdfb35b87d, ...})
 	C:/Program Files/Go/src/testing/testing.go:2583 +0x9f8
-testing.(*M).Run(0xc0001ba000)
+testing.(*M).Run(0xc00013c140)
 	C:/Program Files/Go/src/testing/testing.go:2443 +0xf4c
 main.main()
 	_testmain.go:2032 +0x165
 
-goroutine 2294 [syscall]:
-syscall.syscalln(0x1000000?, 0x0?, {0xc000363728?, 0xc000685208?, 0x200000001?})
-	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
-syscall.SyscallN(0x7fffa0c16f90, {0xc000363728, 0x2, 0x2})
-	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x45
-syscall.WaitForSingleObject(0xb14, 0xffffffff)
-	C:/Program Files/Go/src/syscall/zsyscall_windows.go:1159 +0xe6
-os.(*Process).wait(0xc000134380)
-	C:/Program Files/Go/src/os/exec_windows.go:28 +0xdb
-os.(*Process).Wait(...)
-	C:/Program Files/Go/src/os/exec.go:346
-os/exec.(*Cmd).Wait(0xc00004a9c0)
-	C:/Program Files/Go/src/os/exec/exec.go:930 +0xb0
-os/exec.(*Cmd).Run(0xc00004a9c0)
-	C:/Program Files/Go/src/os/exec/exec.go:632 +0x55
-github.com/jilieryuyi/go-vba.TestStagingCrashBoundarySubprocess.func3(0xc0003f8400)
-	D:/github/go-vba/host_argument_test.go:31708 +0x4f1
-testing.tRunner(0xc0003f8400, 0xc0007a6380)
-	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
-created by testing.(*T).Run in goroutine 2293
-	C:/Program Files/Go/src/testing/testing.go:2101 +0xb2b
-
-goroutine 2293 [chan receive]:
-testing.(*T).Run(0xc0003f8200, {0x140ecc34f, 0x11}, 0xc0007a6380)
-	C:/Program Files/Go/src/testing/testing.go:2109 +0xb56
-github.com/jilieryuyi/go-vba.TestStagingCrashBoundarySubprocess(0xc0003f8200)
-	D:/github/go-vba/host_argument_test.go:31698 +0x533
-testing.tRunner(0xc0003f8200, 0x140f4e8b0)
+goroutine 2406 [runnable]:
+internal/filepathlite.postClean(0xc00020f688)
+	C:/Program Files/Go/src/internal/filepathlite/path_windows.go:304 +0x410
+internal/filepathlite.Clean({0xc001b2a060, 0x5c})
+	C:/Program Files/Go/src/internal/filepathlite/path.go:136 +0x1785
+path/filepath.Clean(...)
+	C:/Program Files/Go/src/path/filepath/path.go:56
+path/filepath.walkSymlinks({0xc0014ec000, 0x5c})
+	C:/Program Files/Go/src/path/filepath/symlink.go:149 +0x5b7
+path/filepath.evalSymlinks({0xc0014ec000, 0x5c})
+	C:/Program Files/Go/src/path/filepath/symlink_windows.go:109 +0x35
+path/filepath.EvalSymlinks(...)
+	C:/Program Files/Go/src/path/filepath/path.go:148
+github.com/jilieryuyi/go-vba.acquireHostArgumentTransactionStagingWriterLease({0xc00264f4a0, 0x5c})
+	D:/github/go-vba/host_argument_transaction_staging_writer_lease.go:53 +0x1cc
+github.com/jilieryuyi/go-vba.TestStagingWriterLeaseGenerationsSurviveRootReplacement(0xc0001e4a00)
+	D:/github/go-vba/host_argument_test.go:33129 +0x51d
+testing.tRunner(0xc0001e4a00, 0x140f4e8d8)
 	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
 created by testing.(*T).Run in goroutine 1
 	C:/Program Files/Go/src/testing/testing.go:2101 +0xb2b
 exit status 2
-FAIL	github.com/jilieryuyi/go-vba	61.710s
+FAIL	github.com/jilieryuyi/go-vba	60.192s
 
 ===== exit 1 =====
 
