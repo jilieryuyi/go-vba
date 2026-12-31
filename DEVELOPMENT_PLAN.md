@@ -26464,3 +26464,34 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] The execution container still has no local `go-vba` checkout. No Go command was independently run; no production or test source was modified. All test outcomes above are from the user's committed log.
 - [ ] Do not attempt isolated remote replacement of the cross-cutting interpreter implementation. Continue coherent source migration only when a local checkout is available for multi-file edits and focused validation.
 - [x] Updated only this existing `DEVELOPMENT_PLAN.md` on `main`; no branch creation/switch and no CI inspection.
+
+
+---
+
+## 2027-01-01 — Reconcile main 0e123aa; fresh normal suite passes, constructor Race remains unchanged
+
+### Repository and root diagnostic log
+- [x] Confirmed latest observed `main` HEAD: `0e123aa32d287d414eaf6c5e0d8ae12b736b8ea8` (`debug test`).
+- [x] Enumerated repository-root `debug*.log`: only `debug.log` exists (34,015 bytes; 470 lines; blob `9b6f801794aa63e6f8de798ab542b21c56f865df`).
+- [x] Read the complete current `debug.log`. The user's logged `git pull` fast-forwards from `32734d113` to `bad89047c`, changing only `DEVELOPMENT_PLAN.md` (33 insertions). The current `0e123aa` commit itself changes only `debug.log`. Therefore the recorded tests ran against the same production/test source revision as the previous batch; there is no new interpreter implementation under test.
+- [x] The log records `git checkout .` and `git pull` as exit 0. These are user-log records, not commands independently executed in this session.
+
+### Latest recorded test outcomes (user log; not independently executed here)
+- [x] `go test ./... -count=1 -timeout=60s`: exit 0; all 11 packages pass uncached. Root 27.771s; interpreter 1.487s; runtime 2.247s.
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; six `WARNING: DATA RACE` reports; `TestReferencedClassLookupSynchronizesWithRegistration` fails (0.20s; interpreter package 7.621s). Reports again show concurrent reads/writes at `class_runtime.go:1931-1932` and deferred restoration at `class_runtime.go:1935`, through `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, concentrated in Windows Automation source/tests; unrelated to the current P008 race investigation.
+- [x] `go test ./... -timeout=300s`: exit 0, but all 11 package results are cached; not fresh validation.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. The latest source tested by the log is unchanged from the prior batch; no Race fix has landed.
+- [x] Compared the complete latest Race report against the prior batch: the same constructor binding swap and deferred restore remain the conflict points. Goroutine IDs and race-detector addresses naturally differ; the code paths and test are unchanged.
+- [ ] Continue the coherent invocation-state ownership migration, not a constructor-only mutex. The previously identified shared Context transitions in constructor setup, module execution/registration, and procedure activation still need a common explicit state propagation model.
+- [ ] Define a minimal first migration slice around a state carrier that is passed explicitly into evaluation and constructor execution. Before implementation, trace all deep evaluator accesses to invocation-local fields and distinguish them from Context-owned registries/lifecycle/cleanup, persistent Static storage, and the existing `executionFrame` control-flow state.
+- [ ] Preserve nested calls and constructors, `Class_Initialize` Host re-entry, constructor rollback and cleanup retry, caller binding restoration, referenced-project parent lineage, GoSub/Resume behavior, and Close admission ordering. Add focused regression assertions before broadening the migration.
+
+### Work performed and validation limits
+- [x] Re-read the full latest root log, verified its command/exit boundaries, counted six Race reports and 197 vet diagnostics, and compared the new log's recorded source update with the previous plan-only update.
+- [x] Confirmed the current commit's diff is a diagnostic-log refresh; no source/test change is present in this batch.
+- [x] Checked the execution container for a local checkout; no `go-vba` working tree is available. No Go command was independently run and no production/test source was modified. All outcomes above are from the user's committed log.
+- [ ] Do not use isolated remote replacements for cross-cutting interpreter code. Continue implementation only when a local checkout is available for coherent multi-file edits and focused validation.
+- [x] Updated only this existing `DEVELOPMENT_PLAN.md` on `main`; no branch creation/switch and no CI inspection.
