@@ -26577,3 +26577,24 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [x] Compared `9c5c41d` to the latest main commit; the only changed path is `debug.log`.
 - [ ] No Go source was changed and no Go test was independently run in this session. The available runtime has no local `go-vba` checkout (`/tmp/go-vba` absent); prior clone attempts were blocked by GitHub DNS. Remote single-file editing is not a safe substitute for a local multi-file invocation-state refactor.
 - [x] Stayed on `main`; no branch was created or switched. No CI / GitHub Actions inspection was performed.
+
+
+## 2027-01-01 — Reconcile latest debug.log (main 288ce0c); constructor Race and vet findings unchanged
+
+### Incoming repository state
+- [x] Latest incoming main commit: `288ce0cda896dacc666e8a550d487a56496e9ae5` (`debug test`). Compared with the prior plan commit `97b5022`, this commit changes only root `debug.log` (50 additions, 45 deletions); no production/test source changed.
+- [x] Root `debug.log` blob: `2044c5ae6360035d50228038ba3a09a1298766a6` (33,282 bytes). `debug1.log` lookup returned 404; only the known root log could be read in this check.
+
+### Latest user-provided test log
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages report `(cached)`, so this is not fresh execution evidence.
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; `TestReferencedClassLookupSynchronizesWithRegistration` fails, with six `WARNING: DATA RACE` reports. Stack still includes `class_runtime.go:1931-1935` and `project_execution.go:532`.
+- [ ] `go vet ./...`: exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics. Keep this independent of P008.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. No source or test implementation is present in the incoming commit; the constructor shared-Context race remains unresolved.
+- [ ] Continue explicit invocation-state ownership migration; do not replace it with registry locking, broad callback-spanning locks, goroutine identity, or shallow Context copies.
+
+### Work performed this iteration
+- [x] Re-read the current root `debug.log`, verified each recorded command and exit code, counted six race reports and 197 vet diagnostics, and compared the incoming commit against the preceding plan commit.
+- [ ] No Go source was changed and no Go command was independently run. The environment still has no local repository checkout; test outcomes are from the user's committed log only.
+- [x] Plan updated on `main` only. No branch creation/switch and no CI inspection.
