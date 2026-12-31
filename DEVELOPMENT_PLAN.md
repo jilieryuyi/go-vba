@@ -26171,3 +26171,36 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No local checkout is available; no Go test or vet command was independently run in this session, and no source/test change is claimed.
 - [ ] Do not make speculative remote replacements to core interpreter files. Resume code changes only with a working local checkout and compatible Go toolchain so the cross-file migration and Race tests can be validated.
 - [x] No branch created or switched; no CI inspected.
+
+
+---
+
+## 2026-12-31 — Reconcile main d3fafd5; 60-second suite timeout and constructor Race persist
+
+### Repository and log review
+- [x] Latest observed main commit: d3fafd5f6c1409ccc101fa13e6c4d821f70bbc84 (debug test), following 94e422f7c63a67863147685938caad5bdeb06c16.
+- [x] Compared the two commits: only root debug.log changed (119 additions, 60 deletions); no production or test source changes.
+- [x] Root enumeration found exactly one debug*.log: debug.log (37,167 bytes; blob 4d3bbd6b75e7b7c038745299029e5e708cbd39db). Root also contains exactly one DEVELOPMENT_PLAN.md.
+- [x] Branch search returned main and the pre-existing test/gosub-three-level-loop-boundaries; this iteration did not create or switch branches.
+
+### Latest committed debug.log outcomes
+- [x] go test ./... -count=1 -timeout=300s: exit 0; all 11 packages pass. Root package: 80.266s.
+- [ ] go test ./... -count=1 -timeout=60s: exit 1; root package timed out at 60s in TestWriteAtomicWALSnapshotFailureBoundaries/rename. The captured stack is blocked in Windows os.CreateTemp / syscall.Open while writeAtomicWALSnapshotWithOps is executing. The other 10 packages report ok; this is not a full-suite pass.
+- [ ] go test -race ./internal/interpreter -timeout=60s: exit 1; six WARNING: DATA RACE reports and TestReferencedClassLookupSynchronizesWithRegistration fails. The trace still identifies Context-owned state read/write in EvaluationContext.newClassInstanceDefinition at class_runtime.go:1931-1932, deferred restoration at line 1935, and the referenced-project path through newReferencedClassInstanceInTarget at project_execution.go:532.
+- [ ] go vet ./...: exit 1 with 197 possible misuse of unsafe.Pointer diagnostics, concentrated in Windows Automation implementation and tests.
+- [x] Bare go vet: exit 0; this narrower command does not supersede the package-wide vet failure.
+- [ ] No focused Race repetition (-count=100) is recorded.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. The incoming commit changes only the diagnostic log; it contains no production or test source fix.
+- [x] The same-Context referenced-class constructor race remains reproducible in the submitted Race run; registry synchronization has not isolated the subsequent constructor execution.
+- [ ] Continue with a complete field-level inventory and explicit invocation-local frame migration, including Variables, Options, currentModule, active project frame, procedure activation, and error/Resume state. Preserve nested calls, Host callback re-entry, constructor rollback and cleanup retry, project-reference parent-frame semantics, and lifecycle admission / Close ordering.
+- [ ] Required regression coverage remains concurrent same-Context construction, concurrent class methods, nested construction, Class_Initialize Host re-entry, error/panic rollback, caller binding restoration, and focused Race repetition. Do not substitute registry-only or broad execution locks, goroutine-ID maps, or shallow Context copies.
+- [ ] Treat the Windows CreateTemp timeout and the 197 unsafe.Pointer vet findings as separate investigations, not as evidence that P008 is fixed.
+
+### Work performed and environment limitation
+- [x] Read the complete latest root debug.log, enumerated root diagnostic logs, inspected the incoming commit diff, and reconciled command exit statuses and package results.
+- [x] Retried repository access from local Bash; git ls-remote https://github.com/jilieryuyi/go-vba.git refs/heads/main still fails because this environment cannot resolve github.com. Local Go toolchain is Go 1.23.2; no usable checkout is present.
+- [ ] No Go test or vet command was independently run in this assistant environment. All outcomes above are from the submitted committed log, not independent verification.
+- [ ] No production/test source was changed. Do not attempt a speculative cross-file interpreter rewrite through remote file replacements without a local checkout and runnable validation environment.
+- [x] Updated only this existing plan on main; no branch creation/switch and no CI / GitHub Actions inspection.
