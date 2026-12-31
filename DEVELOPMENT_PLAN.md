@@ -27517,3 +27517,29 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] This session still has no coherent local checkout and no Bash/Go execution tool. No Go command was independently run; no production or test source was modified. All test outcomes above are from the user's committed `debug.log`.
 - [ ] The available GitHub operations permit remote file/commit manipulation but not a local multi-file edit/build/test cycle. Do not attempt isolated remote replacements for this cross-cutting concurrency change. P008 implementation and focused Race validation remain blocked until a coherent local working tree is available.
 - [x] This reconciliation updates only the canonical `DEVELOPMENT_PLAN.md`; no CI information was inspected or used.
+
+
+## 2027-01-01 — Reconcile latest root debug.log (main 4597fd8); P008 race persists
+
+### Repository and root log
+- [x] Confirmed latest observed `main` HEAD before this documentation update: `4597fd85dbf4873c3b41bd755cd7054644a67d7d` (`debug test`), parent `d940e55ed6fcc499fea9b7212d11126e203bbdd7`.
+- [x] Enumerated branches: `main` and the pre-existing `test/gosub-three-level-loop-boundaries`; no branch created or switched.
+- [x] Read the complete root `debug.log`: 32,550 bytes / 440 lines; blob SHA `537b585db1c7031ea3f6fbfcbed222c5b31939d7`. It is the only root `debug*.log` found.
+- [x] Verified latest commit diff: only `debug.log` changed. The log records `git checkout .` exit 0 and `git pull` exit 0, fast-forwarding from `3b307a52d` to `d940e55ed` (the prior plan-only update); no production or test source change occurred in the incoming commit.
+
+### Latest user-provided test outcomes (from log; not independently executed)
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; interpreter package FAIL after 7.021s. Exactly six `WARNING: DATA RACE` blocks; `TestReferencedClassLookupSynchronizesWithRegistration` fails.
+- [x] Race traces continue to show concurrent reads/writes of shared Context activation state in `EvaluationContext.newClassInstanceDefinition` at `class_runtime.go:1931–1932`, with deferred restoration at line 1935; referenced construction enters through `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] `go vet ./...`: exit 1; exactly 197 `possible misuse of unsafe.Pointer` diagnostics, predominantly in Windows Automation source and test files. Track separately; do not alter Go/toolchain or project configuration.
+- [ ] This log contains no `go test ./...` result. Do not carry forward prior cached package results as evidence for this batch.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. The latest incoming commit is log-only; no implementation or test-source progress is present, and the targeted Race reproducer remains failing.
+- [x] Reconfirmed the current blocking evidence is unchanged: constructor activation swaps/restores shared Context fields; referenced-project registry lookup releases its registry mutex before construction. The registry lock does not establish invocation-local ownership.
+- [ ] Required work remains a coherent invocation-state ownership migration across constructor and procedure activation boundaries, with focused regression coverage and targeted Race validation. Preserve nested construction, `Class_Initialize` Host callback re-entry, caller binding restoration, constructor rollback/cleanup retry, referenced-project lineage, GoSub/Resume, and Close admission ordering. Do not use a constructor-only mutex, shallow Context copy, goroutine identity, global operation serialization, or locks held across VBA/Host callbacks.
+
+### Work and validation limits
+- [x] Rechecked latest `main`, branch list, complete root log, command exit markers, six Race reports, 197 vet diagnostics, and latest commit diff.
+- [ ] No coherent local checkout or Bash/Go execution tool is available in this session. No Go command was independently executed and no production/test source was modified. All test outcomes above are user-provided log evidence.
+- [ ] Do not attempt isolated remote replacement of the cross-module source files. P008 implementation and focused validation remain blocked until a coherent local working tree is available.
+- [x] Only this canonical `DEVELOPMENT_PLAN.md` reconciliation is being committed; no CI information was inspected or used.
