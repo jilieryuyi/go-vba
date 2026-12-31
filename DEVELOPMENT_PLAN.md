@@ -26554,3 +26554,26 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No local `go-vba` checkout is available in this execution environment (`/` contains no repository working tree). No Go command was independently executed and no production/test source was changed. Test outcomes above are from the user's committed log.
 - [ ] Do not make isolated remote replacements of cross-cutting interpreter source. Resume coherent multi-file implementation and focused validation when a local checkout is available.
 - [x] Updated only this existing `DEVELOPMENT_PLAN.md` on `main`; no branch creation/switch and no CI inspection.
+
+
+## 2027-01-01 — Reconcile latest debug.log (main 358e8d7); constructor invocation race still fails
+
+### Incoming repository state
+- [x] Latest confirmed main commit: `358e8d72a4e1e7ce0f598679919d6909505aa7b2` (`debug test`); the two commits after `9c5c41d` change only root `debug.log` (compare: 2 commits ahead; one changed file, 425 additions / 6 deletions).
+- [x] `DEVELOPMENT_PLAN.md` is unchanged from blob `bd5fff2ab83e03a4bac8deea020762cf2c6fe529`; latest root `debug.log` blob is `6ad57aaab68afd3ec1710e3eb38cb0bfe9d60540`. `debug1.log` is not present (GitHub contents lookup returned 404); no broader root-file enumeration API was available in this check.
+- [x] Current main still contains the constructor's shared-context binding swap and deferred restoration at `internal/interpreter/class_runtime.go` around lines 1931-1935. No production or test source changes are present in the two incoming commits.
+
+### Latest user-provided test log
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages report `(cached)`. This is a cached result, not fresh execution evidence.
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; `TestReferencedClassLookupSynchronizesWithRegistration` fails and the log contains six `WARNING: DATA RACE` reports. The trace still reaches `newClassInstanceDefinition` at `class_runtime.go:1931-1935` through `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] `go vet ./...`: exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics, predominantly in Windows Automation implementation and tests. Keep this audit separate from P008.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%; no source or test implementation has landed. The latest log confirms the same unresolved constructor binding race.
+- [ ] Continue the explicit invocation-state migration; do not treat registry locking or a broad lock across VBA/Host execution as a fix. Preserve nested construction, Host callback re-entry, caller binding restoration, rollback/cleanup retry, and project-reference parent-frame behavior.
+
+### Work performed this iteration
+- [x] Re-read the latest root `debug.log`, counted race reports and vet diagnostics, and checked the recorded command exit statuses.
+- [x] Compared `9c5c41d` to the latest main commit; the only changed path is `debug.log`.
+- [ ] No Go source was changed and no Go test was independently run in this session. The available runtime has no local `go-vba` checkout (`/tmp/go-vba` absent); prior clone attempts were blocked by GitHub DNS. Remote single-file editing is not a safe substitute for a local multi-file invocation-state refactor.
+- [x] Stayed on `main`; no branch was created or switched. No CI / GitHub Actions inspection was performed.
