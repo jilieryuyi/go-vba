@@ -26939,3 +26939,27 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No local `go-vba` working tree or root `debug*.log` is mounted in this execution environment. No Go command was independently run and no production/test source was modified; test outcomes above are sourced only from the user's committed log.
 - [ ] Do not implement the cross-cutting interpreter refactor through isolated remote file replacement. Resume coherent multi-file implementation and focused validation when a local checkout is available.
 - [x] Stayed on `main`; no branch creation/switch and no CI inspection. This reconciliation is documentation-only.
+
+
+## 2027-01-01 — Reconcile latest debug.log (main 973c42c); targeted interpreter Race reproduces P008
+
+### Repository and root diagnostic log
+- [x] Latest observed remote `main` HEAD: `973c42c9d54e6b5903594c6eeef2d2c2f742a99b` (`debug test`); its parent is `fed0af44cce26049f2f0f2531fa9b9bfc09672bf`.
+- [x] Enumerated repository root: the only matching `debug*.log` is `debug.log` (33,428 bytes; blob `92887fb99c9ff5f96ac37086d2538aa01ba32672`). Read the complete log.
+- [x] Compared the incoming commit with its parent: only root `debug.log` changed; no production source, test source, or plan file changed in that commit.
+
+### Latest user-provided test outcomes (from committed log; not independently executed here)
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages report `(cached)`. This is cached output, not fresh validation of current source.
+- [x] `go test -race -timeout=60s`: exit 0; root package only (`PASS`, 43.803s). It does not target `./internal/interpreter` and does not validate P008.
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; package FAIL after 7.015s. The log reports DATA RACE warnings in `EvaluationContext.newClassInstanceDefinition` at `class_runtime.go:1931–1932` and its restore defer at line 1935, reached through `newReferencedClassInstanceInTarget` at `project_execution.go:532`. `TestReferencedClassLookupSynchronizesWithRegistration` fails under the race detector. This is fresh targeted evidence recorded in this batch, not merely the earlier historical result.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, predominantly in Windows Automation implementation and tests. Track separately from P008.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. Rechecked current source: constructor still temporarily swaps shared `c.Variables` / `c.Options` and restores them in a defer; referenced construction still calls `target.newClassInstanceDefinition(definition)`. The new targeted Race result confirms this path remains racy.
+- [ ] Continue the coherent invocation-state ownership migration preserving nested construction, `Class_Initialize` Host callback re-entry, caller binding restoration, constructor rollback/cleanup retry, referenced-project parent lineage, GoSub/Resume, and Close admission ordering. Do not substitute a constructor-only mutex, shallow Context copy, goroutine identity, or a lock spanning VBA/Host callbacks.
+
+### Work performed and validation limits
+- [x] Re-read the complete latest root log, checked all test command scopes and exit markers, compared the incoming commit, and rechecked the two relevant source call sites.
+- [ ] No local `go-vba` working tree is available in this execution environment. No Go command was independently run and no production/test source was modified; test outcomes above are sourced from the user's committed log.
+- [ ] Do not implement the cross-cutting interpreter refactor through isolated remote file replacement. Resume coherent multi-file implementation and focused validation when a local checkout is available.
+- [x] Stayed on `main`; no branch creation/switch and no CI inspection. This plan reconciliation is documentation-only.
