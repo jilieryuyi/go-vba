@@ -26142,3 +26142,32 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No Go command was run independently; no production/test source was changed; no test pass is claimed beyond the submitted log.
 - [ ] Do not attempt a cross-cutting invocation-frame rewrite through isolated remote file replacements without a local checkout and runnable test environment. Restore repository access and a compatible Go toolchain before implementation and Race validation.
 - [x] No branch was created or switched; no CI inspection performed.
+
+
+---
+
+## 2026-12-31 — Reconcile main 3aeed60; normal suites pass, constructor Race persists
+
+### Repository and log review
+- [x] Latest observed commit on `main`: `3aeed609bbea4d19ef486448fa3b3a6c5e932fc8` (`debug test`).
+- [x] Compared `0692e68196ce44a9cf65733044f29e2fe1a52ef6` to `3aeed609bbea4d19ef486448fa3b3a6c5e932fc8`: only root `debug.log` changed (257 additions, 319 deletions); no production or test source changes.
+- [x] Read the complete current root `debug.log` (34,078 characters). Outcomes below are committed log evidence, not independently rerun in this environment.
+
+### Latest recorded outcomes
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages pass; root package 52.095s.
+- [x] `go test ./... -count=1 -timeout=60s`: exit 0; all 11 packages pass; root package 37.339s.
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; six `WARNING: DATA RACE` reports; `TestReferencedClassLookupSynchronizesWithRegistration` fails. The stack traces still lead to `EvaluationContext.newClassInstanceDefinition` at `class_runtime.go:1931-1935`, via `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, primarily Windows Automation code and tests.
+- [x] Bare `go vet`: exit 0; it is a separate, narrower command and does not clear the package-wide vet failure.
+
+### P008 — status and next implementation boundary
+- [ ] Remains P1 / in progress / 15%. No implementation or test source changes in the incoming commit.
+- [x] Existing source inspection establishes at least three invocation-sensitive Context fields: `Variables`, `Options`, and `currentModule`. The constructor swaps the first two and public procedure activation temporarily mutates the third.
+- [ ] Before implementation, inventory every execution-time read/write of those and related state (including active project frame, procedure activation, host callback/re-entry, and error/resume state); then migrate ownership as one coherent explicit frame design. Preserve constructor rollback/cleanup retry, nested frame propagation, project-reference ownership, and lifecycle admission. Avoid broad locks held across VBA/Host execution, goroutine-ID maps, and shallow Context copies.
+- [ ] Required tests remain same-Context concurrent construction, concurrent class methods, nested construction, `Class_Initialize` Host re-entry, failure/panic restoration, caller binding restoration, and focused Race repetition.
+
+### Work performed and environment limitation
+- [x] Retried a fresh single-branch Bash clone of `main`; it still fails because this environment cannot resolve `github.com`.
+- [ ] No local checkout is available; no Go test or vet command was independently run in this session, and no source/test change is claimed.
+- [ ] Do not make speculative remote replacements to core interpreter files. Resume code changes only with a working local checkout and compatible Go toolchain so the cross-file migration and Race tests can be validated.
+- [x] No branch created or switched; no CI inspected.
