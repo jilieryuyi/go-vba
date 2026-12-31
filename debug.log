@@ -10,83 +10,77 @@ Already up to date.
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./... -count=1 -timeout=300s =====
-ok  	github.com/jilieryuyi/go-vba	90.566s
-ok  	github.com/jilieryuyi/go-vba/internal/ast	0.201s
-ok  	github.com/jilieryuyi/go-vba/internal/interpreter	1.931s
-ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.218s
-ok  	github.com/jilieryuyi/go-vba/internal/parser	0.161s
-ok  	github.com/jilieryuyi/go-vba/internal/project	0.158s
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	3.219s
-ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.338s
-ok  	github.com/jilieryuyi/go-vba/internal/source	0.140s
-ok  	github.com/jilieryuyi/go-vba/internal/token	0.141s
-ok  	github.com/jilieryuyi/go-vba/internal/typelib	0.637s
+ok  	github.com/jilieryuyi/go-vba	41.257s
+ok  	github.com/jilieryuyi/go-vba/internal/ast	0.072s
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	1.619s
+ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.091s
+ok  	github.com/jilieryuyi/go-vba/internal/parser	0.102s
+ok  	github.com/jilieryuyi/go-vba/internal/project	0.106s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.385s
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.303s
+ok  	github.com/jilieryuyi/go-vba/internal/source	0.091s
+ok  	github.com/jilieryuyi/go-vba/internal/token	0.076s
+ok  	github.com/jilieryuyi/go-vba/internal/typelib	0.555s
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./... -count=1 -timeout=60s =====
 panic: test timed out after 1m0s
 	running tests:
-		TestWALHostArgumentTransactionRegistryRejectsMalformedAbortEvidence (0s)
+		TestFileStagingStoreRejectsConcurrentProcessWriter (0s)
 
-goroutine 1392 [running]:
+goroutine 2206 [running]:
 testing.(*M).startAlarm.func1()
 	C:/Program Files/Go/src/testing/testing.go:2802 +0x354
 created by time.goFunc
 	C:/Program Files/Go/src/time/sleep.go:215 +0x2d
 
 goroutine 1 [chan receive]:
-testing.(*T).Run(0x1a84e0f24200, {0x7ff6c373fdfc?, 0x7ff6c2e32f4e?}, 0x7ff6c375c3f0)
+testing.(*T).Run(0x3ba597d0400, {0x7ff779ca8920?, 0x7ff7793c2f4e?}, 0x7ff779ceb110)
 	C:/Program Files/Go/src/testing/testing.go:2109 +0x4c7
-testing.runTests.func1(0x1a84e0f24200)
+testing.runTests.func1(0x3ba597d0400)
 	C:/Program Files/Go/src/testing/testing.go:2585 +0x3e
-testing.tRunner(0x1a84e0f24200, 0x1a84e0f65c58)
+testing.tRunner(0x3ba597d0400, 0x3ba59811c58)
 	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
-testing.runTests({0x7ff6c36e8577, 0x1c}, {0x7ff6c36e8577, 0x1c}, 0x1a84e0f2c0c0, {0x7ff6c3c86780, 0x3e0, 0x3e0}, {0xc2c5a2580864ec38, 0xe04ca2149, ...})
+testing.runTests({0x7ff779c78577, 0x1c}, {0x7ff779c78577, 0x1c}, 0x3ba597d8108, {0x7ff77a216780, 0x3e0, 0x3e0}, {0xc2c5a29c1725797c, 0xdfadf8b8d, ...})
 	C:/Program Files/Go/src/testing/testing.go:2583 +0x4f0
-testing.(*M).Run(0x1a84e105c280)
+testing.(*M).Run(0x3ba59980140)
 	C:/Program Files/Go/src/testing/testing.go:2443 +0x6ac
 main.main()
 	_testmain.go:2032 +0x9b
 
-goroutine 1391 [syscall]:
-syscall.syscalln(0x7ff6c2dd9e77?, 0x7fffa0c17280?, {0x1a84e11852c0?, 0x1f863b62808?, 0x1f85e17d958?})
+goroutine 2205 [syscall]:
+syscall.syscalln(0x0?, 0x0?, {0x3ba59931770?, 0x3f32?, 0x0?})
 	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
-syscall.SyscallN(0x1a84e11852c0?, {0x1a84e11852c0?, 0x0?, 0x30?})
+syscall.SyscallN(0x7ff77934185b?, {0x3ba59931770?, 0x1c?, 0x0?})
 	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x1e
-syscall.(*Proc).Call(0x7ff6c2d2f125?, {0x1a84e11852c0?, 0x7ff6c3619b00?, 0x1a84e0f64f01?})
-	C:/Program Files/Go/src/syscall/dll_windows.go:256 +0x1c
-syscall.(*LazyProc).Call(0x7ff6c3c793c0, {0x1a84e11852c0, 0xb, 0xb})
-	C:/Program Files/Go/src/syscall/dll_windows.go:376 +0x4a
-github.com/jilieryuyi/go-vba.openHostArgumentTransactionStoreEntryAtWithAccess(0x1a84e1082070, {0x1a84e123d25f, 0x1a}, 0x100081)
-	D:/github/go-vba/host_argument_transaction_store_directory_windows.go:250 +0x23b
-github.com/jilieryuyi/go-vba.openHostArgumentTransactionStoreEntryAt(...)
-	D:/github/go-vba/host_argument_transaction_store_directory_windows.go:228
-github.com/jilieryuyi/go-vba.verifyHostArgumentTransactionWALAtDirectory(0x1a84e1082070, {0x1a84e123d200, 0x79}, 0x1a84e1082088, {0x7ff6c376df48, 0x1a84e21000e0})
-	D:/github/go-vba/host_argument_transaction_registry_wal_fs_windows.go:332 +0x3bf
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).refreshFromDiskIfChanged(0x1a84e109c160)
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:335 +0xdd
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).Append(0x1a84e109c160, {0x1, {0x7ff6c36d3e3f, 0x8}, {{0x7ff6c36d37a6, 0x7}, {0x7ff6c36e5957, 0x1a}, {0x7ff6c373a23a, 0x40}, ...}})
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:233 +0x176
-github.com/jilieryuyi/go-vba.(*WALHostArgumentTransactionOperationRegistry).CompareAndTransition(0x1a84e104aac0, {0x7ff6c36d3e3f, 0x8}, {0x7ff6c36e5957, 0x1a}, {_, _}, {_, _}, {0x7ff6c36d37a6, ...}, ...)
-	D:/github/go-vba/host_argument_transaction_registry_wal_adapter.go:217 +0xcdc
-github.com/jilieryuyi/go-vba.TestWALHostArgumentTransactionRegistryRejectsMalformedAbortEvidence(0x1a84e0f24000)
-	D:/github/go-vba/host_argument_test.go:25211 +0x310
-testing.tRunner(0x1a84e0f24000, 0x7ff6c375c3f0)
+syscall.CreateProcess(0x0?, 0x20002?, 0x18?, 0x18?, 0x1, 0x80400, 0x18?, 0x7ff7793231b3?, 0x3ba59d01008?, 0x3ba59931930)
+	C:/Program Files/Go/src/syscall/zsyscall_windows.go:545 +0x148
+syscall.StartProcess({0x3ba597f03f0?, 0x7ff779bc70e0?}, {0x3ba598f6ae0, 0x2, 0x2}, 0x3ba59fa86a8?)
+	C:/Program Files/Go/src/syscall/exec_windows.go:441 +0xbd7
+os.startProcess({0x3ba597f03f0, 0x2f}, {0x3ba598f6ae0, 0x2, 0x2}, 0x3ba59931c18)
+	C:/Program Files/Go/src/os/exec_posix.go:55 +0x2fa
+os.StartProcess({0x3ba597f03f0, 0x2f}, {0x3ba598f6ae0, 0x2, 0x2}, 0x3ba59931c18)
+	C:/Program Files/Go/src/os/exec.go:272 +0x54
+os/exec.(*Cmd).Start(0x3ba59818820)
+	C:/Program Files/Go/src/os/exec/exec.go:733 +0x5ce
+github.com/jilieryuyi/go-vba.TestFileStagingStoreRejectsConcurrentProcessWriter(0x3ba597d1200)
+	D:/github/go-vba/host_argument_test.go:32655 +0x3ae
+testing.tRunner(0x3ba597d1200, 0x7ff779ceb110)
 	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
 created by testing.(*T).Run in goroutine 1
 	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
-FAIL	github.com/jilieryuyi/go-vba	60.526s
-ok  	github.com/jilieryuyi/go-vba/internal/ast	0.210s
-ok  	github.com/jilieryuyi/go-vba/internal/interpreter	2.748s
-ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.161s
-ok  	github.com/jilieryuyi/go-vba/internal/parser	0.190s
-ok  	github.com/jilieryuyi/go-vba/internal/project	0.192s
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	4.271s
-ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.386s
-ok  	github.com/jilieryuyi/go-vba/internal/source	0.168s
-ok  	github.com/jilieryuyi/go-vba/internal/token	0.178s
-ok  	github.com/jilieryuyi/go-vba/internal/typelib	0.892s
+FAIL	github.com/jilieryuyi/go-vba	60.708s
+ok  	github.com/jilieryuyi/go-vba/internal/ast	0.581s
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	2.095s
+ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.542s
+ok  	github.com/jilieryuyi/go-vba/internal/parser	0.353s
+ok  	github.com/jilieryuyi/go-vba/internal/project	0.391s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	3.068s
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.709s
+ok  	github.com/jilieryuyi/go-vba/internal/source	0.206s
+ok  	github.com/jilieryuyi/go-vba/internal/token	0.206s
+ok  	github.com/jilieryuyi/go-vba/internal/typelib	1.026s
 FAIL
 
 ===== exit 1 =====
@@ -94,7 +88,7 @@ FAIL
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race ./internal/interpreter -timeout=60s =====
 ==================
 WARNING: DATA RACE
-Read at 0x00c00056c210 by goroutine 2654:
+Read at 0x00c00054c910 by goroutine 2655:
   github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
       D:/github/go-vba/internal/interpreter/class_runtime.go:1931 +0xb16
   github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
@@ -102,13 +96,21 @@ Read at 0x00c00056c210 by goroutine 2654:
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
       D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
 
-Previous write at 0x00c00056c210 by goroutine 2651:
+Previous write at 0x00c00054c910 by goroutine 2654:
   github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
       D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xbfd
   github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
       D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
       D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Goroutine 2655 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
 
 Goroutine 2654 (running) created at:
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
@@ -117,8 +119,34 @@ Goroutine 2654 (running) created at:
       C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
   testing.(*T).Run.gowrap1()
       C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+==================
+==================
+WARNING: DATA RACE
+Write at 0x00c00054c910 by goroutine 2653:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xbfd
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
 
-Goroutine 2651 (running) created at:
+Previous write at 0x00c00054c910 by goroutine 2655:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xbfd
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Goroutine 2653 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+
+Goroutine 2655 (running) created at:
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
       D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
   testing.tRunner()
@@ -128,7 +156,43 @@ Goroutine 2651 (running) created at:
 ==================
 ==================
 WARNING: DATA RACE
-Read at 0x00c00056c1f8 by goroutine 2646:
+Write at 0x00c00054c910 by goroutine 2650:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xbfd
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Previous write at 0x00c00054c910 by goroutine 2653:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
+  runtime.deferreturn()
+      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Goroutine 2650 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+
+Goroutine 2653 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+==================
+==================
+WARNING: DATA RACE
+Read at 0x00c00054c8f8 by goroutine 2651:
   github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
       D:/github/go-vba/internal/interpreter/class_runtime.go:1931 +0xb5d
   github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
@@ -136,7 +200,7 @@ Read at 0x00c00056c1f8 by goroutine 2646:
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
       D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
 
-Previous write at 0x00c00056c1f8 by goroutine 2651:
+Previous write at 0x00c00054c8f8 by goroutine 2649:
   github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
       D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0x104
   runtime.deferreturn()
@@ -146,14 +210,6 @@ Previous write at 0x00c00056c1f8 by goroutine 2651:
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
       D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
 
-Goroutine 2646 (running) created at:
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
-  testing.tRunner()
-      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
-  testing.(*T).Run.gowrap1()
-      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
-
 Goroutine 2651 (running) created at:
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
       D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
@@ -161,96 +217,6 @@ Goroutine 2651 (running) created at:
       C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
   testing.(*T).Run.gowrap1()
       C:/Program Files/Go/src/testing/testing.go:2101 +0x38
-==================
-==================
-WARNING: DATA RACE
-Write at 0x00c00056c210 by goroutine 2645:
-  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
-      D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xbfd
-  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
-      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
-
-Previous write at 0x00c00056c210 by goroutine 2654:
-  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
-      D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xbfd
-  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
-      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
-
-Goroutine 2645 (running) created at:
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
-  testing.tRunner()
-      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
-  testing.(*T).Run.gowrap1()
-      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
-
-Goroutine 2654 (running) created at:
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
-  testing.tRunner()
-      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
-  testing.(*T).Run.gowrap1()
-      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
-==================
-==================
-WARNING: DATA RACE
-Write at 0x00c00056c210 by goroutine 2652:
-  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
-      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
-  runtime.deferreturn()
-      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
-  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
-      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
-
-Previous write at 0x00c00056c210 by goroutine 2651:
-  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
-      D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xbfd
-  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
-      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
-
-Goroutine 2652 (running) created at:
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
-  testing.tRunner()
-      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
-  testing.(*T).Run.gowrap1()
-      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
-
-Goroutine 2651 (running) created at:
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
-  testing.tRunner()
-      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
-  testing.(*T).Run.gowrap1()
-      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
-==================
-==================
-WARNING: DATA RACE
-Read at 0x00c00056c210 by goroutine 2649:
-  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
-      D:/github/go-vba/internal/interpreter/class_runtime.go:1931 +0xb16
-  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
-      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
-
-Previous write at 0x00c00056c210 by goroutine 2656:
-  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
-      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
-  runtime.deferreturn()
-      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
-  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
-      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
 
 Goroutine 2649 (running) created at:
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
@@ -259,8 +225,38 @@ Goroutine 2649 (running) created at:
       C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
   testing.(*T).Run.gowrap1()
       C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+==================
+==================
+WARNING: DATA RACE
+Write at 0x00c00054c910 by goroutine 2658:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
+  runtime.deferreturn()
+      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
 
-Goroutine 2656 (running) created at:
+Previous write at 0x00c00054c910 by goroutine 2657:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
+  runtime.deferreturn()
+      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Goroutine 2658 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+
+Goroutine 2657 (running) created at:
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
       D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
   testing.tRunner()
@@ -270,7 +266,15 @@ Goroutine 2656 (running) created at:
 ==================
 ==================
 WARNING: DATA RACE
-Write at 0x00c00056c210 by goroutine 2656:
+Read at 0x00c00054c910 by goroutine 2654:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1931 +0xb16
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Previous write at 0x00c00054c910 by goroutine 2651:
   github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
       D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
   runtime.deferreturn()
@@ -280,17 +284,7 @@ Write at 0x00c00056c210 by goroutine 2656:
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
       D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
 
-Previous write at 0x00c00056c210 by goroutine 2652:
-  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
-      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
-  runtime.deferreturn()
-      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
-  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
-      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
-
-Goroutine 2656 (running) created at:
+Goroutine 2654 (running) created at:
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
       D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
   testing.tRunner()
@@ -298,7 +292,7 @@ Goroutine 2656 (running) created at:
   testing.(*T).Run.gowrap1()
       C:/Program Files/Go/src/testing/testing.go:2101 +0x38
 
-Goroutine 2652 (running) created at:
+Goroutine 2651 (running) created at:
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
       D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
   testing.tRunner()
@@ -306,10 +300,10 @@ Goroutine 2652 (running) created at:
   testing.(*T).Run.gowrap1()
       C:/Program Files/Go/src/testing/testing.go:2101 +0x38
 ==================
---- FAIL: TestReferencedClassLookupSynchronizesWithRegistration (0.20s)
+--- FAIL: TestReferencedClassLookupSynchronizesWithRegistration (0.25s)
     testing.go:1712: race detected during execution of test
 FAIL
-FAIL	github.com/jilieryuyi/go-vba/internal/interpreter	15.120s
+FAIL	github.com/jilieryuyi/go-vba/internal/interpreter	7.721s
 FAIL
 
 ===== exit 1 =====
