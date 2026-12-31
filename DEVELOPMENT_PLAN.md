@@ -26763,3 +26763,29 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [x] Re-read the current root `debug.log`, verified each recorded command and exit code, counted six race reports and 197 vet diagnostics, and compared the incoming commit against the preceding plan commit.
 - [ ] No Go source was changed and no Go command was independently run. The environment still has no local repository checkout; test outcomes are from the user's committed log only.
 - [x] Plan updated on `main` only. No branch creation/switch and no CI inspection.
+
+
+## 2027-01-01 — Reconcile main 454b62d; latest debug.log contains cached suite only
+
+### Repository and root diagnostic log
+- [x] Confirmed latest observed main HEAD: `454b62d4b65cc9a5febd92f35c696fec8f2239c7` (`debug test`).
+- [x] Compared `2b8d58671866d29170246b701421a55ec463ed09`..`454b62d4b65cc9a5febd92f35c696fec8f2239c7`: only root `debug.log` changed (201 additions); no production source, test source, or plan change in the incoming commit.
+- [x] Read the complete current root `debug.log` (20,324 bytes; 227 lines; blob `0675aca4ed307d379a5adfc5a6ffdab5e69dcaf9`). `debug1.log` lookup returned 404. The available repository file API does not provide a root wildcard inventory, so no claim is made about other possible `debug*.log` names.
+- [x] Log records `git checkout .` and `git pull` as exit 0. These are user-log records, not commands independently executed in this session.
+
+### Latest user-provided test outcomes (current root log; not independently executed here)
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages report `(cached)`. This is cached output, not fresh validation of current source.
+- [ ] No uncached package test or `go test -race` command appears in this log. The current batch therefore supplies no new Race evidence.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, predominantly in Windows Automation implementation/tests. Keep this separate from P008.
+- [ ] The last known failing P008 Race evidence remains the earlier six DATA RACE reports in `TestReferencedClassLookupSynchronizesWithRegistration`; it is historical evidence, not a result from this latest log.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. Current `internal/interpreter/class_runtime.go` still temporarily assigns `c.Variables, c.Options = instance.fields, definition.options` and restores both in a deferred function. The referenced-class path still calls `target.newClassInstanceDefinition(definition)` from `project_execution.go`.
+- [ ] Continue the explicit invocation-state ownership migration. Do not substitute a constructor-only mutex, shallow Context copy, or lock held across VBA/Host callbacks. Preserve nested construction, `Class_Initialize` Host re-entry, caller binding restoration, constructor rollback/cleanup retry, referenced-project parent lineage, GoSub/Resume, and Close admission ordering.
+
+### Work performed and validation limits
+- [x] Re-read the complete latest root log, extracted each command and exit marker, counted 197 vet diagnostics, confirmed all 11 normal-suite package outputs are cached, and verified that no Race command/result is present in this batch.
+- [x] Compared the latest incoming commit with its parent; only `debug.log` changed. The plan and interpreter/test sources are unchanged by this incoming commit.
+- [x] Checked the available execution container for a local `go-vba` checkout; none is present. No Go command was independently run and no production/test source was modified in this session.
+- [ ] Do not use isolated remote file replacement for the cross-cutting interpreter migration. Resume implementation only when a local checkout is available for coherent multi-file edits and focused validation.
+- [x] Stayed on `main`; no branch was created or switched. No CI / GitHub Actions inspection was performed.
