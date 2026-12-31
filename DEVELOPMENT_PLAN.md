@@ -25659,3 +25659,32 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] P008 implementation and fresh local verification remain outstanding. Do not mark P008 complete or increase its 15% progress based on log reconciliation alone.
 - [x] Work remains on `main`; no branch creation/switch. No CI inspection.
 
+
+
+---
+
+## 2026-12-31 — Reconcile latest root debug.log (main ae595ed); constructor Race unchanged
+
+### Incoming repository state
+- [x] Confirmed current branch ref is `main`, HEAD `ae595edfa648dc8c163f9a52f9334caa31c8c384` (`debug test`), parent `7060e8543bda2b2dea4c86bc29efc1648e67d5c0`.
+- [x] Root enumeration finds exactly one `debug*.log`: `debug.log` (33,370 bytes; blob `07558c27223d2fb95b03e8add2d838ffef17fc61`).
+- [x] Parent comparison confirms the incoming commit changes only `debug.log` (48 additions, 43 deletions); no production or test source changes.
+
+### Latest committed test-log results
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages pass, all marked `(cached)`; not a fresh full-suite run.
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; `TestReferencedClassLookupSynchronizesWithRegistration` reports six `WARNING: DATA RACE` blocks. Read/write conflicts remain in `EvaluationContext.newClassInstanceDefinition` at `class_runtime.go:1931-1935`, reached through `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [x] Bare `go vet`: exit 0.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics in Windows Automation implementation/tests; independent of P008.
+- [ ] No focused Race `-count=100` or fresh uncached full-suite result is present.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. This incoming commit changes only the diagnostic log; it does not resolve the shared Context binding race.
+- [x] Reconfirmed that the race remains on the constructor's shared `Variables` / `Options` replacement and deferred restoration path. Registry lookup synchronization does not protect construction execution.
+- [ ] Continue explicit nested invocation-frame migration; preserve Host callback re-entry, rollback, cleanup retry, lifecycle admission, and resource ownership. Do not use goroutine-ID maps, shallow Context copies, or locks held across VBA/Host execution.
+- [ ] Add/run coverage for same-Context concurrent construction, concurrent class methods, nested construction, callback re-entry, rollback, panic/error restoration, and caller binding restoration.
+
+### Work performed this iteration
+- [x] Enumerated root files and read the complete sole root `debug.log`; extracted command outcomes and race locations.
+- [x] Compared incoming `main` commit with its parent; confirmed only `debug.log` changed.
+- [ ] No production/test source edit and no independent Go command execution occurred. The execution environment still has no local repository worktree; prior Bash clone attempt failed on GitHub DNS resolution. Test outcomes above are from the committed log.
+- [x] No branch creation/switch; work remains on `main`. No CI inspection.
