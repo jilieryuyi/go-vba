@@ -1,3 +1,29 @@
+## 2027-01-01 — Reconcile main 876f1ca; latest debug.log contains cached suite only
+
+### Repository and root diagnostic log
+- [x] Confirmed latest observed `main` HEAD: `876f1ca2e5efb3b1891c799e88cd38a9ab3a62c3` (`debug test`), parent `aaf33c96ac1a0aa25a13fc556adfaef3890eadb1`.
+- [x] Enumerated repository-root `debug*.log`: exactly one file, `debug.log` (877 bytes; blob `8dc05b9fd891f11aad7968a3f7cca9948a02b651`).
+- [x] Read the complete log. It records `git checkout .` and `git pull` with exit 0; pull reports `Already up to date.`. It then records `go test ./... -timeout=300s` with exit 0 and all 11 packages marked `(cached)`.
+- [x] Compared `aaf33c96`.. `876f1ca`: only `debug.log` changed (1 addition, 6 deletions); no production source, test source, or plan content changed in the incoming commit.
+
+### Latest recorded test outcomes (user log; not independently executed here)
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages report cached results.
+- [ ] No uncached suite, focused interpreter test, or Race run appears in this log. This result is not fresh validation and provides no new evidence about the known constructor shared-Context race.
+- [ ] Historical Race failure in `TestReferencedClassLookupSynchronizesWithRegistration` remains unresolved until source changes and a targeted Race run demonstrate otherwise.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%; the incoming commit contains no implementation or test changes.
+- [ ] Continue the explicit invocation-state migration; do not substitute a constructor-only mutex, shallow Context copy, goroutine identity, or a lock spanning VBA/Host callbacks.
+- [ ] Preserve nested construction, `Class_Initialize` Host re-entry, rollback and cleanup retry, caller binding restoration, referenced-project lineage, GoSub/Resume, and Close admission ordering.
+
+### Work performed and validation limits
+- [x] Re-read the complete current root log, enumerated matching root logs, and compared the incoming commit with its parent.
+- [x] Checked the available execution filesystem for a local `go-vba` checkout; none is present. No Go command was independently executed and no production/test source was modified. All test outcomes above are from the user's committed log.
+- [ ] Do not attempt isolated remote replacement of cross-cutting interpreter code. Resume coherent multi-file implementation and focused validation when a local checkout is available.
+- [x] Stayed on `main`; no branch creation/switch. No CI / GitHub Actions inspection.
+
+---
+
 ## 2027-01-01 — Reconcile main 9b13b66; latest debug.log contains cached suite only
 
 ### Repository and root diagnostic log
