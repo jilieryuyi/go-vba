@@ -12,76 +12,162 @@ Already up to date.
 ===== C:\Program Files\Git\bin\bash.exe -c go test -timeout=60s =====
 panic: test timed out after 1m0s
 	running tests:
-		TestHostArgumentTransactionRegistryConformance (0s)
-		TestHostArgumentTransactionRegistryConformance/file (0s)
+		TestRecoverStagedCommitWithLeasePassesOwnerToHostPublisher (1s)
 
-goroutine 1561 [running]:
+goroutine 2224 [running]:
 testing.(*M).startAlarm.func1()
 	C:/Program Files/Go/src/testing/testing.go:2802 +0x354
 created by time.goFunc
 	C:/Program Files/Go/src/time/sleep.go:215 +0x2d
 
 goroutine 1 [chan receive]:
-testing.(*T).Run(0x301110b84400, {0x7ff7a5f8e89a?, 0x7ff7a56b2f4e?}, 0x7ff7a5fdb2c0)
+testing.(*T).Run(0x3fe036638000, {0x7ff67b78bbd6?, 0x7ff67ae92f4e?}, 0x7ff67b7bbe98)
 	C:/Program Files/Go/src/testing/testing.go:2109 +0x4c7
-testing.runTests.func1(0x301110b84400)
+testing.runTests.func1(0x3fe036638000)
 	C:/Program Files/Go/src/testing/testing.go:2585 +0x3e
-testing.tRunner(0x301110b84400, 0x301110bc5c58)
+testing.tRunner(0x3fe036638000, 0x3fe036461c58)
 	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
-testing.runTests({0x7ff7a5f68577, 0x1c}, {0x7ff7a5f68577, 0x1c}, 0x301110b8c108, {0x7ff7a6506780, 0x3e0, 0x3e0}, {0xc2c5a3b74e2e2aa8, 0xdfc46f4ed, ...})
+testing.runTests({0x7ff67b748577, 0x1c}, {0x7ff67b748577, 0x1c}, 0x3fe036636000, {0x7ff67bce6780, 0x3e0, 0x3e0}, {0xc2c5a3eee731c99c, 0xdfab99fbd, ...})
 	C:/Program Files/Go/src/testing/testing.go:2583 +0x4f0
-testing.(*M).Run(0x301110cbc140)
+testing.(*M).Run(0x3fe036632000)
 	C:/Program Files/Go/src/testing/testing.go:2443 +0x6ac
 main.main()
 	_testmain.go:2032 +0x9b
 
-goroutine 1587 [chan receive]:
-testing.(*T).Run(0x301110f74c00, {0x7ff7a5f526c7?, 0x7ff7a55da3da?}, 0x301110fd8ea0)
-	C:/Program Files/Go/src/testing/testing.go:2109 +0x4c7
-github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryConformance(0x301110f74c00)
-	D:/github/go-vba/host_argument_test.go:23363 +0xa6
-testing.tRunner(0x301110f74c00, 0x7ff7a5fdb2c0)
-	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
+goroutine 2184 [syscall]:
+syscall.syscalln(0x0?, 0x0?, {0x3fe036b3d828?, 0x7ff67ae357b5?, 0x0?})
+	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
+syscall.SyscallN(0x10080?, {0x3fe036b3d828?, 0x3fe036b3d8a8?, 0x3fe036b3d894?})
+	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x1e
+syscall.CloseHandle(0x508)
+	C:/Program Files/Go/src/syscall/zsyscall_windows.go:482 +0x5b
+internal/syscall/windows.Deleteat(0x4e?, {0x3fe0366109b0?, 0x3ff?}, 0x40)
+	C:/Program Files/Go/src/internal/syscall/windows/at_windows.go:310 +0x377
+os.removefileat(...)
+	C:/Program Files/Go/src/os/root_windows.go:353
+os.removeAllFrom(0x744, {0x3fe0366109b0, 0x4e})
+	C:/Program Files/Go/src/os/removeall_at.go:68 +0x3d
+os.removeAllFrom(0xacc, {0x3fe036603b40, 0x6})
+	C:/Program Files/Go/src/os/removeall_at.go:123 +0x372
+os.removeAllFrom(0x960, {0x3fe036603b24, 0x3})
+	C:/Program Files/Go/src/os/removeall_at.go:123 +0x372
+os.removeAllFrom(0x754, {0x3fe0366c8310, 0x44})
+	C:/Program Files/Go/src/os/removeall_at.go:123 +0x372
+os.removeAll({0x3fe0366c8300, 0x54})
+	C:/Program Files/Go/src/os/removeall_at.go:56 +0x246
+os.RemoveAll(...)
+	C:/Program Files/Go/src/os/path.go:74
+testing.removeAll({0x3fe0366c8300, 0x54})
+	C:/Program Files/Go/src/testing/testing.go:1503 +0x8b
+testing.(*common).makeTempDir.func1()
+	C:/Program Files/Go/src/testing/testing.go:1463 +0x2a
+testing.(*common).Cleanup.func1()
+	C:/Program Files/Go/src/testing/testing.go:1317 +0x109
+testing.(*common).runCleanup(0x3fe036638600, 0x0?)
+	C:/Program Files/Go/src/testing/testing.go:1667 +0xea
+testing.tRunner.func2()
+	C:/Program Files/Go/src/testing/testing.go:2030 +0x25
+testing.tRunner(0x3fe036638600, 0x7ff67b7bbe98)
+	C:/Program Files/Go/src/testing/testing.go:2042 +0xed
 created by testing.(*T).Run in goroutine 1
 	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
-
-goroutine 1589 [syscall]:
-syscall.syscalln(0x0?, 0x0?, {0x301110fecf38?, 0xbe?, 0x0?})
-	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
-syscall.SyscallN(0x7ff7a5632f9e?, {0x301110fecf38?, 0x5e?, 0x30111106e0c0?})
-	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x1e
-internal/syscall/windows.MoveFileEx(0x301110ed7900?, 0x5e?, 0x1)
-	C:/Program Files/Go/src/internal/syscall/windows/zsyscall_windows.go:455 +0x85
-internal/syscall/windows.Rename({0x301111202070?, 0x0?}, {0x301110ed7900, 0x5e})
-	C:/Program Files/Go/src/internal/syscall/windows/syscall_windows.go:366 +0x86
-os.rename({0x301111202070, 0x6e}, {0x301110ed7900, 0x5e})
-	C:/Program Files/Go/src/os/file_windows.go:260 +0x85
-os.Rename(...)
-	C:/Program Files/Go/src/os/file.go:438
-github.com/jilieryuyi/go-vba.writeHostArgumentTransactionRegistrySnapshot({0x301110ed7900, 0x5e}, {0x301111406000, 0x2cb, 0x300})
-	D:/github/go-vba/host_argument_transaction_registry_file.go:203 +0x51a
-github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionOperationRegistry).persistLockedWithCommitPoint(0x301110eaa900)
-	D:/github/go-vba/host_argument_transaction_registry_file.go:177 +0x60c
-github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionOperationRegistry).withMutation(0x301110eaa900, 0x301110fed618)
-	D:/github/go-vba/host_argument_transaction_registry_file.go:230 +0x45
-github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionOperationRegistry).CompareAndTransition(0x301110eaa900, {0x7ff7a5f53e3f, 0x8}, {0x301110baae10, 0x17}, {_, _}, {_, _}, {0x7ff7a5f54537, ...}, ...)
-	D:/github/go-vba/host_argument_transaction_registry_file.go:295 +0x267
-github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryConformance.func4(0x301110f75000)
-	D:/github/go-vba/host_argument_test.go:23430 +0x20db
-testing.tRunner(0x301110f75000, 0x301110fd8ea0)
-	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
-created by testing.(*T).Run in goroutine 1587
-	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
 exit status 2
-FAIL	github.com/jilieryuyi/go-vba	60.225s
+FAIL	github.com/jilieryuyi/go-vba	60.217s
 
 ===== exit 1 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
-PASS
-ok  	github.com/jilieryuyi/go-vba	60.597s
+panic: test timed out after 1m0s
+	running tests:
+		TestWALWriterLeaseCompetingProcessFailsClosed (1s)
 
-===== exit 0 =====
+goroutine 2162 [running]:
+testing.(*M).startAlarm.func1()
+	C:/Program Files/Go/src/testing/testing.go:2802 +0x605
+created by time.goFunc
+	C:/Program Files/Go/src/time/sleep.go:215 +0x45
+
+goroutine 1 [chan receive]:
+testing.(*T).Run(0xc000002400, {0x140efe97b, 0x2d}, 0x140f4eb68)
+	C:/Program Files/Go/src/testing/testing.go:2109 +0xb56
+testing.runTests.func1(0xc000002400)
+	C:/Program Files/Go/src/testing/testing.go:2585 +0x85
+testing.tRunner(0xc000002400, 0xc000043ad0)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
+testing.runTests({0x140edaa56, 0x1c}, {0x140edaa56, 0x1c}, 0xc00000a108, {0x140db77e0, 0x3e0, 0x3e0}, {0xc2c5a401f3c49f7c, 0xdfac34fd1, ...})
+	C:/Program Files/Go/src/testing/testing.go:2583 +0x9f8
+testing.(*M).Run(0xc00013c140)
+	C:/Program Files/Go/src/testing/testing.go:2443 +0xf4c
+main.main()
+	_testmain.go:2032 +0x165
+
+goroutine 2151 [syscall]:
+syscall.syscalln(0x0?, 0x0?, {0xc000269760?, 0x0?, 0x0?})
+	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
+syscall.SyscallN(0x7fffa0c17410, {0xc000269760, 0x5, 0x5})
+	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x45
+syscall.readFile(0x9b8, {0xc000492e00, 0x200, 0xc0018e3810?}, 0xc0018e3850, 0x0)
+	C:/Program Files/Go/src/syscall/zsyscall_windows.go:1030 +0x1ae
+syscall.ReadFile(0x9b8, {0xc000492e00, 0x200, 0x200}, 0xc000269850, 0x0)
+	C:/Program Files/Go/src/syscall/syscall_windows.go:510 +0x5d
+internal/poll.(*FD).Read.func1(0xc000260b40)
+	C:/Program Files/Go/src/internal/poll/fd_windows.go:586 +0xb6
+internal/poll.(*FD).execIO(0xc000226000, 0x72, 0xc0018e3bb8)
+	C:/Program Files/Go/src/internal/poll/fd_windows.go:304 +0x47a
+internal/poll.(*FD).Read(0xc000226000, {0xc000492e00, 0x200, 0x200})
+	C:/Program Files/Go/src/internal/poll/fd_windows.go:585 +0x44c
+os.(*File).read(...)
+	C:/Program Files/Go/src/os/file_posix.go:30
+os.(*File).Read(0xc0005823e0, {0xc000492e00, 0x200, 0x200})
+	C:/Program Files/Go/src/os/file.go:144 +0xad
+bytes.(*Buffer).ReadFrom(0xc000336450, {0x140f56f58, 0xc0005823e0})
+	C:/Program Files/Go/src/bytes/buffer.go:229 +0x10e
+io.copyBuffer({0x140f573a0, 0xc000336450}, {0x140f56f58, 0xc0005823e0}, {0x0, 0x0, 0x0})
+	C:/Program Files/Go/src/io/io.go:415 +0x20f
+io.Copy(...)
+	C:/Program Files/Go/src/io/io.go:388
+os.genericWriteTo(0xc0005823e0, {0x140f573a0, 0xc000336450})
+	C:/Program Files/Go/src/os/file.go:295 +0x4a
+os.(*File).WriteTo(0xc0005823e0, {0x140f573a0, 0xc000336450})
+	C:/Program Files/Go/src/os/file.go:273 +0x90
+io.copyBuffer({0x140f573a0, 0xc000336450}, {0x140f57080, 0xc0005823e0}, {0x0, 0x0, 0x0})
+	C:/Program Files/Go/src/io/io.go:411 +0xd4
+io.Copy(...)
+	C:/Program Files/Go/src/io/io.go:388
+os/exec.(*Cmd).writerDescriptor.func1()
+	C:/Program Files/Go/src/os/exec/exec.go:602 +0x5b
+os/exec.(*Cmd).Start.func2(0xc00077c8a0)
+	C:/Program Files/Go/src/os/exec/exec.go:757 +0x3d
+created by os/exec.(*Cmd).Start in goroutine 2097
+	C:/Program Files/Go/src/os/exec/exec.go:756 +0x1232
+
+goroutine 2097 [syscall]:
+syscall.syscalln(0x1000000?, 0x0?, {0xc00028bae0?, 0xc0026ae078?, 0x200000001?})
+	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
+syscall.SyscallN(0x7fffa0c16f90, {0xc00028bae0, 0x2, 0x2})
+	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x45
+syscall.WaitForSingleObject(0x7ac, 0xffffffff)
+	C:/Program Files/Go/src/syscall/zsyscall_windows.go:1159 +0xe6
+os.(*Process).wait(0xc000538800)
+	C:/Program Files/Go/src/os/exec_windows.go:28 +0xdb
+os.(*Process).Wait(...)
+	C:/Program Files/Go/src/os/exec.go:346
+os/exec.(*Cmd).Wait(0xc00004b1e0)
+	C:/Program Files/Go/src/os/exec/exec.go:930 +0xb0
+os/exec.(*Cmd).Run(0xc00004b1e0)
+	C:/Program Files/Go/src/os/exec/exec.go:632 +0x55
+os/exec.(*Cmd).CombinedOutput(0xc00004b1e0)
+	C:/Program Files/Go/src/os/exec/exec.go:1047 +0x1f1
+github.com/jilieryuyi/go-vba.TestWALWriterLeaseCompetingProcessFailsClosed(0xc0002c5200)
+	D:/github/go-vba/host_argument_test.go:29991 +0x41f
+testing.tRunner(0xc0002c5200, 0x140f4eb68)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
+created by testing.(*T).Run in goroutine 1
+	C:/Program Files/Go/src/testing/testing.go:2101 +0xb2b
+exit status 2
+FAIL	github.com/jilieryuyi/go-vba	62.572s
+
+===== exit 1 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go vet ./... =====
 internal\runtime\automation_bstr_windows.go:90:36: possible misuse of unsafe.Pointer
