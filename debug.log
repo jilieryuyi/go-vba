@@ -11,15 +11,60 @@ Already up to date.
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -timeout=60s =====
 PASS
-ok  	github.com/jilieryuyi/go-vba	34.119s
+ok  	github.com/jilieryuyi/go-vba	52.210s
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
-PASS
-ok  	github.com/jilieryuyi/go-vba	55.878s
+panic: test timed out after 1m0s
+	running tests:
+		TestStagingPayloadCrashBeforeCommitDecisionRemainsPrepared (0s)
 
-===== exit 0 =====
+goroutine 972 [running]:
+testing.(*M).startAlarm.func1()
+	C:/Program Files/Go/src/testing/testing.go:2802 +0x605
+created by time.goFunc
+	C:/Program Files/Go/src/time/sleep.go:215 +0x45
+
+goroutine 1 [chan receive]:
+testing.(*T).Run(0xc000238000, {0x140f1e1bb, 0x3a}, 0x140f4e8b8)
+	C:/Program Files/Go/src/testing/testing.go:2109 +0xb56
+testing.runTests.func1(0xc000238000)
+	C:/Program Files/Go/src/testing/testing.go:2585 +0x85
+testing.tRunner(0xc000238000, 0xc000043ad0)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
+testing.runTests({0x140edaa56, 0x1c}, {0x140edaa56, 0x1c}, 0xc000236000, {0x140db77e0, 0x3e0, 0x3e0}, {0xc2c5a53f08170c48, 0xdfa56e6b1, ...})
+	C:/Program Files/Go/src/testing/testing.go:2583 +0x9f8
+testing.(*M).Run(0xc000232000)
+	C:/Program Files/Go/src/testing/testing.go:2443 +0xf4c
+main.main()
+	_testmain.go:2032 +0x165
+
+goroutine 971 [syscall]:
+syscall.syscalln(0x1000000?, 0x0?, {0xc00030b680?, 0xc001e04348?, 0x200000001?})
+	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
+syscall.SyscallN(0x7fffa0c16f90, {0xc00030b680, 0x2, 0x2})
+	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x45
+syscall.WaitForSingleObject(0x92c, 0xffffffff)
+	C:/Program Files/Go/src/syscall/zsyscall_windows.go:1159 +0xe6
+os.(*Process).wait(0xc000596500)
+	C:/Program Files/Go/src/os/exec_windows.go:28 +0xdb
+os.(*Process).Wait(...)
+	C:/Program Files/Go/src/os/exec.go:346
+os/exec.(*Cmd).Wait(0xc00068c4e0)
+	C:/Program Files/Go/src/os/exec/exec.go:930 +0xb0
+os/exec.(*Cmd).Run(0xc00068c4e0)
+	C:/Program Files/Go/src/os/exec/exec.go:632 +0x55
+github.com/jilieryuyi/go-vba.TestStagingPayloadCrashBeforeCommitDecisionRemainsPrepared(0xc000320200)
+	D:/github/go-vba/host_argument_test.go:31809 +0x75d
+testing.tRunner(0xc000320200, 0x140f4e8b8)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
+created by testing.(*T).Run in goroutine 1
+	C:/Program Files/Go/src/testing/testing.go:2101 +0xb2b
+exit status 2
+FAIL	github.com/jilieryuyi/go-vba	60.145s
+
+===== exit 1 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go vet ./... =====
 internal\runtime\automation_bstr_windows.go:90:36: possible misuse of unsafe.Pointer
