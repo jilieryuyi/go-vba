@@ -6,11 +6,11 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   ed93062df..6f6a50267  main       -> origin/main
-Updating ed93062df..6f6a50267
+   9aa71df23..cd352a8ac  main       -> origin/main
+Updating 9aa71df23..cd352a8ac
 Fast-forward
- DEVELOPMENT_PLAN.md | 26 ++++++++++++++++++++++++++
- 1 file changed, 26 insertions(+)
+ DEVELOPMENT_PLAN.md | 25 +++++++++++++++++++++++++
+ 1 file changed, 25 insertions(+)
 
 ===== exit 0 =====
 
@@ -31,7 +31,7 @@ ok  	github.com/jilieryuyi/go-vba/internal/typelib	(cached)
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
 PASS
-ok  	github.com/jilieryuyi/go-vba	42.163s
+ok  	github.com/jilieryuyi/go-vba	41.427s
 
 ===== exit 0 =====
 
