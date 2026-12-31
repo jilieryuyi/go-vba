@@ -1,3 +1,29 @@
+## 2027-01-01 — Reconcile latest root debug.log (main 948f4c2); interpreter Race remains reproducible
+
+### Repository and root diagnostic log
+- [x] Confirmed current `main` HEAD: `948f4c2a7f61f023804a9c929aca5123fc4e62f8`; parent `84b5f5bf96dd4c35ea7fd5b4509a2f125c9b85ea`.
+- [x] Enumerated repository root: only `debug.log` matches `debug*.log` (13,838 bytes; blob `c85f8f7e3ad238064844ca291f8378fe07ea8d00`).
+- [x] Read the complete `debug.log`. It records `git checkout .` exit 0 and `git pull` exit 0, fast-forwarding from `47047c390` to `84b5f5bf9`; that pull contains only the preceding `DEVELOPMENT_PLAN.md` documentation update.
+- [x] Compared incoming commit `948f4c2` with `84b5f5bf96dd4c35ea7fd5b4509a2f125c9b85ea`: exactly one changed file, root `debug.log` (42 additions, 42 deletions). No production source, test source, or plan file changed.
+
+### Latest user-provided test outcomes (from committed log; not independently executed here)
+- [x] `go test ./... -timeout=300s`: logged exit 0; all 11 packages report `(cached)`. Cached evidence only; not fresh validation.
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: logged exit 1; interpreter package FAIL after 7.004s. Six `WARNING: DATA RACE` reports; `TestReferencedClassLookupSynchronizesWithRegistration` fails.
+- [ ] Race traces still identify `newClassInstanceDefinition` at `class_runtime.go:1931–1932`, restoration defer at line 1935, and referenced construction at `project_execution.go:532`. No fresh uncached passing interpreter result is recorded.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%; latest incoming commit is log-only.
+- [x] Re-read implicated current source: constructor still swaps shared `c.Variables` / `c.Options` and restores them in defer; referenced construction still calls `target.newClassInstanceDefinition(definition)`. Race remains.
+- [ ] Continue coherent invocation-state ownership migration with focused regression tests and targeted Race validation. Preserve nested construction, `Class_Initialize` Host callback re-entry, caller binding restoration, constructor rollback/cleanup retry, referenced-project parent lineage, GoSub/Resume, and Close admission ordering. Avoid constructor-only mutex, shallow Context copy, goroutine identity, or locks spanning VBA/Host callbacks.
+
+### Work performed and validation limits
+- [x] Re-enumerated root logs, read complete current log, checked command exit/cache markers, compared incoming commit, and re-read implicated source locations.
+- [ ] No local `go-vba` working tree is available in this execution environment. No Go command was independently executed; no production/test source was changed. Test outcomes are from the user's committed `debug.log`.
+- [ ] Do not attempt this cross-cutting refactor through isolated remote file replacement. Resume coherent implementation and focused validation when a local checkout is available.
+- [x] Stayed on `main`; no branch creation/switch and no CI / GitHub Actions inspection. Documentation-only reconciliation; no Go test command required.
+
+---
+
 ## 2027-01-01 — Reconcile latest root debug.log (main 47047c3); interpreter Race remains reproducible
 
 ### Repository and root diagnostic log
