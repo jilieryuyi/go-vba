@@ -10,14 +10,439 @@ Already up to date.
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
-PASS
-ok  	github.com/jilieryuyi/go-vba	54.969s
+panic: test timed out after 1m0s
+	running tests:
+		TestFileTransactionStagingStoreConcurrentIdenticalSave (0s)
 
-===== exit 0 =====
+goroutine 1939 [running]:
+testing.(*M).startAlarm.func1()
+	C:/Program Files/Go/src/testing/testing.go:2802 +0x605
+created by time.goFunc
+	C:/Program Files/Go/src/time/sleep.go:215 +0x45
+
+goroutine 1 [chan receive]:
+testing.(*T).Run(0xc0001c2000, {0x140f1490a, 0x36}, 0x140f4d7c0)
+	C:/Program Files/Go/src/testing/testing.go:2109 +0xb56
+testing.runTests.func1(0xc0001c2000)
+	C:/Program Files/Go/src/testing/testing.go:2585 +0x85
+testing.tRunner(0xc0001c2000, 0xc000043ad0)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
+testing.runTests({0x140edaa56, 0x1c}, {0x140edaa56, 0x1c}, 0xc0001c0000, {0x140db77e0, 0x3e0, 0x3e0}, {0xc2c5b06e4adab858, 0xdfa9072b9, ...})
+	C:/Program Files/Go/src/testing/testing.go:2583 +0x9f8
+testing.(*M).Run(0xc0001a20a0)
+	C:/Program Files/Go/src/testing/testing.go:2443 +0xf4c
+main.main()
+	_testmain.go:2032 +0x165
+
+goroutine 2331 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x0?, 0xc000922100?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc001656000?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2330 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x80?, 0xc000922240?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc001656180?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2328 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x0?, 0xc000520100?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc001962000?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2329 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x0?, 0xc0004fa100?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc000d20000?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2326 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x0?, 0xc001620100?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc001a86000?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2325 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x0?, 0xc000686100?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc000948000?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2324 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x0?, 0xc000020580?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc002640000?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2323 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x0?, 0xc000784100?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc00101c000?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2303 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x0?, 0xc00098a100?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc001ee2000?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2322 [sync.WaitGroup.Wait]:
+sync.runtime_SemacquireWaitGroup(0x14005c3ff?, 0x20?)
+	C:/Program Files/Go/src/runtime/sema.go:114 +0x2e
+sync.(*WaitGroup).Wait(0xc00153e610)
+	C:/Program Files/Go/src/sync/waitgroup.go:206 +0xc5
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave(0xc0001c2a00)
+	D:/github/go-vba/host_argument_test.go:32264 +0x5b9
+testing.tRunner(0xc0001c2a00, 0x140f4d7c0)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
+created by testing.(*T).Run in goroutine 1
+	C:/Program Files/Go/src/testing/testing.go:2101 +0xb2b
+
+goroutine 2332 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x0?, 0xc000a88100?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc00097e000?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2333 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x40?, 0xc0002b6f00?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc000544e40?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2334 [syscall]:
+syscall.syscalln(0xc000244cf0?, 0x0?, {0xc000244d50?, 0x140018b34?, 0xc0002d6207?})
+	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
+syscall.SyscallN(0x7fffa0c17410, {0xc000244d50, 0x5, 0x5})
+	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x45
+syscall.readFile(0x614, {0xc0004138db, 0x125, 0xc000244e00?}, 0xc000244e40, 0x0)
+	C:/Program Files/Go/src/syscall/zsyscall_windows.go:1030 +0x1ae
+syscall.ReadFile(0x614, {0xc0004138db, 0x125, 0x125}, 0xc000244e40, 0x0)
+	C:/Program Files/Go/src/syscall/syscall_windows.go:510 +0x5d
+internal/poll.(*FD).Read.func1(0xc0001d67b0)
+	C:/Program Files/Go/src/internal/poll/fd_windows.go:586 +0xb6
+internal/poll.(*FD).execIO(0xc00014a780, 0x72, 0xc0002451a8)
+	C:/Program Files/Go/src/internal/poll/fd_windows.go:304 +0x47a
+internal/poll.(*FD).Read(0xc00014a780, {0xc0004138db, 0x125, 0x125})
+	C:/Program Files/Go/src/internal/poll/fd_windows.go:585 +0x44c
+os.(*File).read(...)
+	C:/Program Files/Go/src/os/file_posix.go:30
+os.(*File).Read(0xc000b02058, {0xc0004138db, 0x125, 0x125})
+	C:/Program Files/Go/src/os/file.go:144 +0xad
+os.readFileContents(0xdb, 0xc000245400)
+	C:/Program Files/Go/src/os/file.go:908 +0xaf
+os.ReadFile({0xc00193fd40, 0x77})
+	C:/Program Files/Go/src/os/file.go:871 +0x147
+github.com/jilieryuyi/go-vba.removeHostArgumentTransactionStagingMarkerAtRoot({0xc000528960, 0x5c}, {0xc00193e65d, 0x1a}, {0x140f60b68, 0xc000baab60}, {0xc0000140e0, 0xdb, 0x18b?})
+	D:/github/go-vba/host_argument_transaction_staging_writer_marker_other.go:23 +0x2a5
+github.com/jilieryuyi/go-vba.removeHostArgumentTransactionStagingWriterMarkerLocked(0xc00019e190)
+	D:/github/go-vba/host_argument_transaction_staging_writer_lease.go:211 +0x4b8
+github.com/jilieryuyi/go-vba.(*hostArgumentTransactionStagingWriterLease).release(0xc00019e190)
+	D:/github/go-vba/host_argument_transaction_staging_writer_lease.go:244 +0x2b0
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save.func1()
+	D:/github/go-vba/host_argument_transaction_staging_store.go:147 +0x52
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:207 +0x1f25
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2335 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x80?, 0xc0004fa240?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc000d20180?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2304 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x0?, 0xc000a10100?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc000950000?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2305 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x0?, 0xc000604100?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc000a84000?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2338 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x80?, 0xc0000206c0?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc002640180?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2339 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x80?, 0xc001648e00?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc001955980?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2340 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x0?, 0xc001596100?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc0001e0000?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2341 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x0?, 0xc000aae100?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc0014e0000?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2342 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x0?, 0xc000710100?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc001eee000?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2343 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x80?, 0xc000aae240?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc0014e0180?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2344 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x0?, 0xc000882100?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc001044000?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+
+goroutine 2345 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x80?, 0xc00081ab80?)
+	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
+internal/sync.(*Mutex).Lock(0x141628820)
+	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
+sync.(*Mutex).Lock(0xc00193f680?)
+	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc001913c20, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
+github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
+	D:/github/go-vba/host_argument_test.go:32260 +0x207
+created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2322
+	D:/github/go-vba/host_argument_test.go:32257 +0x325
+exit status 2
+FAIL	github.com/jilieryuyi/go-vba	60.133s
+
+===== exit 1 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -timeout=60s =====
 PASS
-ok  	github.com/jilieryuyi/go-vba	34.214s
+ok  	github.com/jilieryuyi/go-vba	35.787s
 
 ===== exit 0 =====
 
@@ -28,7 +453,7 @@ ok  	github.com/jilieryuyi/go-vba	34.214s
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race ./internal/interpreter -timeout=60s =====
 ==================
 WARNING: DATA RACE
-Read at 0x00c000308c10 by goroutine 2654:
+Read at 0x00c000153710 by goroutine 2651:
   github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
       D:/github/go-vba/internal/interpreter/class_runtime.go:1931 +0xb16
   github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
@@ -36,151 +461,9 @@ Read at 0x00c000308c10 by goroutine 2654:
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
       D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
 
-Previous write at 0x00c000308c10 by goroutine 2660:
+Previous write at 0x00c000153710 by goroutine 2652:
   github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
       D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xbfd
-  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
-      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
-
-Goroutine 2654 (running) created at:
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
-  testing.tRunner()
-      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
-  testing.(*T).Run.gowrap1()
-      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
-
-Goroutine 2660 (running) created at:
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
-  testing.tRunner()
-      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
-  testing.(*T).Run.gowrap1()
-      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
-==================
-==================
-WARNING: DATA RACE
-Read at 0x00c000308bf8 by goroutine 2659:
-  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
-      D:/github/go-vba/internal/interpreter/class_runtime.go:1931 +0xb5d
-  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
-      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
-
-Previous write at 0x00c000308bf8 by goroutine 2660:
-  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
-      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0x104
-  runtime.deferreturn()
-      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
-  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
-      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
-
-Goroutine 2659 (running) created at:
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
-  testing.tRunner()
-      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
-  testing.(*T).Run.gowrap1()
-      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
-
-Goroutine 2660 (running) created at:
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
-  testing.tRunner()
-      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
-  testing.(*T).Run.gowrap1()
-      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
-==================
-==================
-WARNING: DATA RACE
-Write at 0x00c000308c10 by goroutine 2657:
-  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
-      D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xbfd
-  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
-      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
-
-Previous write at 0x00c000308c10 by goroutine 2659:
-  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
-      D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xbfd
-  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
-      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
-
-Goroutine 2657 (running) created at:
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
-  testing.tRunner()
-      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
-  testing.(*T).Run.gowrap1()
-      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
-
-Goroutine 2659 (running) created at:
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
-  testing.tRunner()
-      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
-  testing.(*T).Run.gowrap1()
-      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
-==================
-==================
-WARNING: DATA RACE
-Read at 0x00c000308c10 by goroutine 2660:
-  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
-      D:/github/go-vba/internal/interpreter/class_runtime.go:1931 +0xb16
-  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
-      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
-
-Previous write at 0x00c000308c10 by goroutine 2656:
-  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
-      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
-  runtime.deferreturn()
-      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
-  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
-      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
-
-Goroutine 2660 (running) created at:
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
-  testing.tRunner()
-      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
-  testing.(*T).Run.gowrap1()
-      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
-
-Goroutine 2656 (running) created at:
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
-  testing.tRunner()
-      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
-  testing.(*T).Run.gowrap1()
-      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
-==================
-==================
-WARNING: DATA RACE
-Write at 0x00c000308c10 by goroutine 2651:
-  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
-      D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xbfd
-  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
-      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
-  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
-      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
-
-Previous write at 0x00c000308c10 by goroutine 2661:
-  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
-      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
-  runtime.deferreturn()
-      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
   github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
       D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
@@ -194,7 +477,7 @@ Goroutine 2651 (running) created at:
   testing.(*T).Run.gowrap1()
       C:/Program Files/Go/src/testing/testing.go:2101 +0x38
 
-Goroutine 2661 (running) created at:
+Goroutine 2652 (running) created at:
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
       D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
   testing.tRunner()
@@ -204,27 +487,23 @@ Goroutine 2661 (running) created at:
 ==================
 ==================
 WARNING: DATA RACE
-Write at 0x00c000308c10 by goroutine 2662:
-  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
-      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
-  runtime.deferreturn()
-      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
+Write at 0x00c000153710 by goroutine 2653:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xbfd
   github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
       D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
       D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
 
-Previous write at 0x00c000308c10 by goroutine 2657:
-  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
-      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
-  runtime.deferreturn()
-      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
+Previous write at 0x00c000153710 by goroutine 2651:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xbfd
   github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
       D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
       D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
 
-Goroutine 2662 (running) created at:
+Goroutine 2653 (running) created at:
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
       D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
   testing.tRunner()
@@ -232,7 +511,7 @@ Goroutine 2662 (running) created at:
   testing.(*T).Run.gowrap1()
       C:/Program Files/Go/src/testing/testing.go:2101 +0x38
 
-Goroutine 2657 (running) created at:
+Goroutine 2651 (running) created at:
   github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
       D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
   testing.tRunner()
@@ -240,10 +519,156 @@ Goroutine 2657 (running) created at:
   testing.(*T).Run.gowrap1()
       C:/Program Files/Go/src/testing/testing.go:2101 +0x38
 ==================
---- FAIL: TestReferencedClassLookupSynchronizesWithRegistration (0.20s)
+==================
+WARNING: DATA RACE
+Write at 0x00c000153710 by goroutine 2654:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1932 +0xbfd
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Previous write at 0x00c000153710 by goroutine 2653:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
+  runtime.deferreturn()
+      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Goroutine 2654 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+
+Goroutine 2653 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+==================
+==================
+WARNING: DATA RACE
+Write at 0x00c000153710 by goroutine 2648:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
+  runtime.deferreturn()
+      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Previous write at 0x00c000153710 by goroutine 2645:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
+  runtime.deferreturn()
+      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Goroutine 2648 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+
+Goroutine 2645 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+==================
+==================
+WARNING: DATA RACE
+Read at 0x00c0001536f8 by goroutine 2655:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1931 +0xb5d
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Previous write at 0x00c0001536f8 by goroutine 2649:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0x104
+  runtime.deferreturn()
+      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Goroutine 2655 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+
+Goroutine 2649 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+==================
+==================
+WARNING: DATA RACE
+Read at 0x00c000153710 by goroutine 2649:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1931 +0xb16
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Previous write at 0x00c000153710 by goroutine 2647:
+  github.com/jilieryuyi/go-vba/internal/interpreter.(*EvaluationContext).newClassInstanceDefinition.func1()
+      D:/github/go-vba/internal/interpreter/class_runtime.go:1935 +0xac
+  runtime.deferreturn()
+      C:/Program Files/Go/src/runtime/panic.go:668 +0x5d
+  github.com/jilieryuyi/go-vba/internal/interpreter.newReferencedClassInstanceInTarget()
+      D:/github/go-vba/internal/interpreter/project_execution.go:532 +0x737
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration.func2()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:307 +0x177
+
+Goroutine 2649 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+
+Goroutine 2647 (running) created at:
+  github.com/jilieryuyi/go-vba/internal/interpreter.TestReferencedClassLookupSynchronizesWithRegistration()
+      D:/github/go-vba/internal/interpreter/class_runtime_test.go:303 +0x58a
+  testing.tRunner()
+      C:/Program Files/Go/src/testing/testing.go:2036 +0x1ca
+  testing.(*T).Run.gowrap1()
+      C:/Program Files/Go/src/testing/testing.go:2101 +0x38
+==================
+--- FAIL: TestReferencedClassLookupSynchronizesWithRegistration (0.18s)
     testing.go:1712: race detected during execution of test
 FAIL
-FAIL	github.com/jilieryuyi/go-vba/internal/interpreter	7.032s
+FAIL	github.com/jilieryuyi/go-vba/internal/interpreter	6.981s
 FAIL
 
 ===== exit 1 =====
