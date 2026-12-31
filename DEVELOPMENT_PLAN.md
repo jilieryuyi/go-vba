@@ -25991,3 +25991,33 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No production/test source changed and no Go command was independently executed in this assistant environment; no local checkout is available. Results above are from the committed log, not independent verification.
 - [ ] P008 implementation and fresh local verification remain outstanding; progress remains 15%.
 - [x] Only the existing root plan is updated on `main`; no branch creation/switch and no CI inspection.
+
+
+---
+
+## 2026-12-31 — Reconcile latest debug.log (main cceb80a); constructor Race and 60-second suite timeout persist
+
+### Repository state
+- [x] Rechecked `main` HEAD: `cceb80a8a29a6b3d4a99f41280e08990b3e14847` (`debug test`), parent `undefined`.
+- [x] Enumerated the complete root tree: 1 matching root debug log(s): `debug.log` (36820 bytes; blob `a18b0e1df538f3336673f9f281db27d1455a5fe3`). The sole root plan is `DEVELOPMENT_PLAN.md` (blob `6e0f39d83c409f9599d60671ed39582b401615ec`, 3904854 bytes).
+- [x] Incoming commit changes only `debug.log`; no production source, tests, or plan changed. The log records a fast-forward from `730b7e64d` to `25a479375` before this test batch; that update was plan-only.
+
+### Latest committed test-log results
+- [ ] `go test ./... -count=1 -timeout=60s`: exit 1; timed out at 60 seconds while `TestHostArgumentTransactionRegistryWALCheckpointTruncateFailureRecoversPublishedSnapshot` was running. This is not a clean full-suite pass.
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages pass; root package takes 94.729s.
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; 6 `WARNING: DATA RACE` reports. `TestReferencedClassLookupSynchronizesWithRegistration` still fails; reports continue to identify reads/writes in `EvaluationContext.newClassInstanceDefinition` at `class_runtime.go:1931-1935`, through `newReferencedClassInstanceInTarget` at `project_execution.go:532`, including deferred restoration.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, concentrated in Windows Automation implementation/tests. Keep this audit separate from P008.
+- [x] Separate bare `go vet`: exit 0; this does not supersede the failing `go vet ./...` result.
+- [ ] No focused interpreter Race repetition (`-count=100`) is recorded.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. Latest incoming commit contains only the diagnostic log; no source or test change addresses the constructor shared-state race.
+- [ ] Continue explicit invocation-local frame migration with nested frame propagation, `Class_Initialize` and Host callback re-entry, constructor rollback / cleanup retry, lifecycle admission / Close ordering, and project-reference/resource ownership. Avoid goroutine-ID maps, shallow Context copies, and locks held across VBA/Host execution.
+- [ ] Required coverage remains same-Context concurrent construction, concurrent class methods, nested construction, callback re-entry, rollback, panic/error restoration, caller binding restoration, and focused Race repetition.
+
+### Work performed this iteration
+- [x] Read the complete latest root `debug.log`, enumerated all root `debug*.log`, and inspected the incoming commit diff.
+- [x] Reconciled the recorded outcomes without treating them as independently reproduced.
+- [ ] No production/test source changed and no Go command was independently executed in this assistant environment; no local checkout is available. Results above are from the committed log, not independent verification.
+- [ ] P008 implementation and fresh local verification remain outstanding; progress remains 15%.
+- [x] Only the existing root plan is updated on `main`; no branch creation/switch and no CI inspection.
