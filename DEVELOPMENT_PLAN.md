@@ -1,3 +1,28 @@
+## 2027-01-01 — Reconcile main 1a1f272; latest debug.log still contains cached suite only
+
+### Repository and root diagnostic log
+- [x] Confirmed current `main` HEAD: `1a1f272a4fbd9228eef14b6dbcb3a5cb1e7ba866` (`debug test`), parent `8a17537042283be37f7fb2e7275fa4a9a6557f6b`.
+- [x] Enumerated the repository root; exactly one matching log exists: `debug.log` (1079 bytes; blob `caea2a88c3d618781c9a1b1df457f3cbaad85059`).
+- [x] Read the complete log. It records `git checkout .` exit 0; `git pull` exit 0, fast-forwarding from `ea4e9e8af` to `8a1753704` with only `DEVELOPMENT_PLAN.md` changed; then `go test ./... -timeout=300s` exit 0 with all 11 packages marked `(cached)`.
+- [x] Compared `1a1f272` with its parent: only `debug.log` changed (4 additions, 4 deletions); no production source or test source changed.
+
+### Test result assessment (user-provided committed log)
+- [x] `go test ./... -timeout=300s`: logged exit 0; all 11 package results are cached.
+- [ ] No uncached focused test, interpreter Race run, or fresh source validation appears in this log. The result does not resolve the known P008 constructor binding race.
+- [ ] No Go command was independently executed in this session; this result is sourced only from the user's committed `debug.log`.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. The incoming commit changes only the diagnostic log. The last source inspection still shows `newClassInstanceDefinition` swapping shared `EvaluationContext.Variables` and `Options` with deferred restoration, while referenced-class construction releases `classRegistrationMu` before invoking the constructor.
+- [ ] Resume the coherent multi-file invocation-frame migration with a local checkout, focused regression tests, and targeted Race validation. Do not use a constructor-only mutex, shallow Context copy, goroutine identity, or a lock spanning VBA/Host callbacks.
+
+### Work performed and limits
+- [x] Rechecked current `main`, root log inventory, complete `debug.log`, incoming commit diff, and the plan/workflow state.
+- [ ] Checked the available execution filesystem again; no local `go-vba` checkout is present. No source/test edit or independent Go test execution was possible.
+- [x] Stayed on `main`; no branch creation/switch. No CI / GitHub Actions information was inspected.
+- [x] This plan update is documentation-only; no test command is required.
+
+---
+
 ## 2027-01-01 — Reconcile main ea4e9e8; debug.log records cached suite only
 
 ### Repository and root diagnostic log
