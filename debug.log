@@ -6,8 +6,8 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   454b62d4b..f850a3f04  main       -> origin/main
-Updating 454b62d4b..f850a3f04
+   072fdd856..74625c580  main       -> origin/main
+Updating 072fdd856..74625c580
 Fast-forward
  DEVELOPMENT_PLAN.md | 26 ++++++++++++++++++++++++++
  1 file changed, 26 insertions(+)
@@ -26,6 +26,12 @@ ok  	github.com/jilieryuyi/go-vba/internal/semantic	(cached)
 ok  	github.com/jilieryuyi/go-vba/internal/source	(cached)
 ok  	github.com/jilieryuyi/go-vba/internal/token	(cached)
 ok  	github.com/jilieryuyi/go-vba/internal/typelib	(cached)
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
+PASS
+ok  	github.com/jilieryuyi/go-vba	47.820s
 
 ===== exit 0 =====
 
@@ -229,9 +235,3 @@ internal\runtime\automation_typelib_native_windows_test.go:52:15: possible misus
 internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misuse of unsafe.Pointer
 
 ===== exit 1 =====
-
-===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
-PASS
-ok  	github.com/jilieryuyi/go-vba	43.121s
-
-===== exit 0 =====
