@@ -26963,3 +26963,27 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No local `go-vba` working tree is available in this execution environment. No Go command was independently run and no production/test source was modified; test outcomes above are sourced from the user's committed log.
 - [ ] Do not implement the cross-cutting interpreter refactor through isolated remote file replacement. Resume coherent multi-file implementation and focused validation when a local checkout is available.
 - [x] Stayed on `main`; no branch creation/switch and no CI inspection. This plan reconciliation is documentation-only.
+
+
+## 2027-01-01 — Reconcile latest debug.log (main 82f4307); targeted interpreter Race still fails
+
+### Repository and root diagnostic log
+- [x] Latest observed remote `main` HEAD: `82f4307000d47e47c8ca8900f9269c3028975c51` (`debug test`), following documentation commit `f50ba0b4cf9e2103767d5c0c5cd5a207fa1b5745`.
+- [x] The incoming commit changes only root `debug.log`; no production source, test source, or plan file changed. The only root `debug*.log` is `debug.log` (33,427 bytes; blob `7e2bd142106e184f0ae554878fc2a5860ae291ab`). Read the complete log and compared it with the prior `973c42c` log; the Race trace and pull metadata changed, while the test conclusions remain consistent.
+- [x] The recorded `git pull` fast-forwarded from `973c42c9d` to `f50ba0b4c`, updating only `DEVELOPMENT_PLAN.md`.
+
+### Latest user-provided test outcomes (from committed log; not independently executed here)
+- [x] `go test -race ./internal/interpreter -timeout=60s`: exit 1; `internal/interpreter` FAIL after 8.324s. The log contains 6 `WARNING: DATA RACE` reports, including concurrent reads/writes of `EvaluationContext.Variables` / `Options` in `newClassInstanceDefinition` (lines 1931–1935), reached through `newReferencedClassInstanceInTarget` (`project_execution.go:532`). `TestReferencedClassLookupSynchronizesWithRegistration` fails.
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages are `(cached)`; not fresh source validation.
+- [x] `go test -race -timeout=60s`: exit 0; root package only (`PASS`, 43.288s); does not validate interpreter or P008.
+- [ ] `go vet ./...`: exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics, predominantly Windows Automation implementation/tests. Track separately from P008.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. Rechecked current `class_runtime.go` and `project_execution.go`; shared constructor-state swapping/restoration and the referenced-class construction call remain unchanged. This log supplies another fresh user-recorded targeted Race failure, not a fix.
+- [ ] Continue the coherent invocation-state ownership migration preserving nested construction, `Class_Initialize` Host callback re-entry, caller binding restoration, constructor rollback/cleanup retry, referenced-project parent lineage, GoSub/Resume, and Close admission ordering. Do not substitute a constructor-only mutex, shallow Context copy, goroutine identity, or a lock spanning VBA/Host callbacks.
+
+### Work performed and validation limits
+- [x] Re-read the complete latest root log, compared it with the prior log, verified command scopes and explicit exit markers, compared the incoming commit, and rechecked the relevant source call sites.
+- [ ] No local `go-vba` working tree is available in this execution environment. No Go command was independently run and no production/test source was modified; test outcomes above are sourced from the user's committed log.
+- [ ] Do not implement the cross-cutting interpreter refactor through isolated remote file replacement. Resume coherent multi-file implementation and focused validation when a local checkout is available.
+- [x] Stayed on `main`; no branch creation/switch and no CI inspection. This plan reconciliation is documentation-only.
