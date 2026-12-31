@@ -209,3 +209,15 @@ internal\runtime\automation_typelib_native_windows_test.go:52:15: possible misus
 internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misuse of unsafe.Pointer
 
 ===== exit 1 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test -timeout=60s =====
+PASS
+ok  	github.com/jilieryuyi/go-vba	23.722s
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
+PASS
+ok  	github.com/jilieryuyi/go-vba	38.740s
+
+===== exit 0 =====
