@@ -26254,3 +26254,27 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No local checkout is available in this environment; no Go command was independently executed and no production/test source was modified. All test outcomes above are from the user's committed log. The uncached normal suite is recorded as passing; the interpreter Race and package-wide vet are recorded as failing.
 - [ ] Because P008 crosses core Context, procedure, class-construction, and execution-frame paths, do not make isolated remote file replacements. Continue implementation when a local checkout and runnable user-compatible Go environment are available.
 - [x] Updated only the existing `DEVELOPMENT_PLAN.md` on `main`; no branch creation/switch and no CI inspection.
+
+
+---
+
+## 2027-01-01 — Reconcile main c6fd221; uncached suite passes, constructor Race persists
+
+### Repository and root test-log review
+- [x] Confirmed latest observed main HEAD is `c6fd221fae7a93286c0f20f9b10ed8d3af272f6c` (`debug test`). Compared with parent `1ca4835b39315c53cd0e92a157b01b490a2d84af`: only root `debug.log` changed; no production source, test source, or plan changes.
+- [x] Read the current root `debug.log` (465 lines). The recorded `git pull` reports “Already up to date” and exits 0.
+- [x] Current `go test ./... -count=1 -timeout=60s` exits 0; all 11 packages pass uncached. This supersedes the previous run's non-cached suite result for current log evidence.
+- [x] Current `go test -race ./internal/interpreter -timeout=60s` exits 1. Six `WARNING: DATA RACE` reports remain and `TestReferencedClassLookupSynchronizesWithRegistration` fails. The reports still lead to `newClassInstanceDefinition` at `class_runtime.go:1931-1935`, with reads/writes and deferred restoration of shared Context state.
+- [x] Current `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, primarily in Windows Automation source and tests. This remains a separate issue, not the P008 target.
+- [x] The trailing `go test ./... -timeout=300s` exits 0 but all 11 package results are cached; do not treat it as a fresh validation run.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%; no production or test source changed in this incoming commit.
+- [x] Reconfirmed the race is unchanged in substance: the shared-context constructor path remains the race site; class registry synchronization does not serialize execution after lookup.
+- [ ] Continue with an explicit ownership/lifetime and propagation contract before a coherent multi-file migration. Preserve nested calls, same-Context Host callback re-entry, constructor rollback/cleanup retry, caller binding restoration, project-reference parent-frame behavior, GoSub/Resume semantics, and lifecycle admission / Close ordering. Do not use goroutine-ID maps, shallow Context copies, or broad locks held across VBA/Host execution.
+
+### Work performed and validation limits
+- [x] Read the complete current `debug.log`, compared the incoming commit, and rechecked the plan and relevant interpreter source paths.
+- [ ] No local `go-vba` checkout is available in this environment; no Go command was independently executed and no production/test source was modified. All test outcomes above are from the user's root log.
+- [ ] Do not perform isolated remote replacements of the interpreter's cross-file invocation state. Resume implementation when a local checkout and runnable user-compatible Go environment are available.
+- [x] Only the existing `DEVELOPMENT_PLAN.md` was updated for this reconciliation on `main`; no branch creation/switch and no CI inspection.
