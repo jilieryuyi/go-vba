@@ -26278,3 +26278,32 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No local `go-vba` checkout is available in this environment; no Go command was independently executed and no production/test source was modified. All test outcomes above are from the user's root log.
 - [ ] Do not perform isolated remote replacements of the interpreter's cross-file invocation state. Resume implementation when a local checkout and runnable user-compatible Go environment are available.
 - [x] Only the existing `DEVELOPMENT_PLAN.md` was updated for this reconciliation on `main`; no branch creation/switch and no CI inspection.
+
+
+---
+
+## 2027-01-01 — Reconcile main 457363c; uncached suite passes, constructor Race still fails
+
+### Repository and root log review
+- [x] Confirmed repository default branch is `main`; observed HEAD: `457363c8fc9f0d2841822867c331893c958283fa` (`debug test`).
+- [x] Compared `55615a35cccf04b49f9bcfaab4bb735ea2ad1c23` to `457363c8fc9f0d2841822867c331893c958283fa`: only root `debug.log` changed (58 additions, 53 deletions); no production source, test source, or plan changes.
+- [x] Read the complete current root `debug.log` (470 lines). The log's `git pull` fast-forwards `main` from `c6fd221` to `55615a35`, changing only `DEVELOPMENT_PLAN.md`; all following tests therefore exercise source at `55615a35`. The current `457363c` commit itself changes only the log.
+- [x] Root diagnostic log remains `debug.log`; no additional root `debug*.log` is evidenced by the latest repository state review.
+
+### Latest recorded test outcomes
+- [x] `go test ./... -count=1 -timeout=60s`: exit 0; all 11 packages pass uncached. Root package 27.711s; interpreter 1.505s; runtime 2.269s.
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; six `WARNING: DATA RACE` reports and `TestReferencedClassLookupSynchronizesWithRegistration` fails (0.22s; package 6.993s). The stacks again show concurrent read/write in `EvaluationContext.newClassInstanceDefinition` at `class_runtime.go:1931-1932`, reached through `newReferencedClassInstanceInTarget` at `project_execution.go:532`; the constructor's deferred Context binding restoration remains implicated.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, concentrated in Windows Automation source and tests. Keep this separate from P008.
+- [x] The trailing `go test ./... -timeout=300s`: exit 0, but all 11 package results are cached; it is not fresh validation.
+- [x] The log records `git checkout .` and `git pull` as exit 0. These are user-log records, not commands independently run in this session.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%; the incoming commit changes only `debug.log`, and the test source revision has no invocation-state implementation change.
+- [x] The latest uncached normal suite is green, but the focused interpreter Race test still fails on the same shared Context constructor path. Normal tests do not establish concurrency safety.
+- [ ] Continue the explicit ownership/lifetime matrix and invocation-frame propagation design before any cross-file implementation. Preserve nested construction, `Class_Initialize` and Host callback re-entry, constructor rollback/cleanup retry, caller binding restoration, project-reference parent-frame behavior, GoSub/Resume semantics, and Close admission ordering. Do not use goroutine-ID maps, shallow Context copies, or broad locks held across VBA/Host execution.
+
+### Work performed and validation limits
+- [x] Re-read the complete current root `debug.log`, summarized every test command and exit status, counted the six Race reports and 197 vet diagnostics, and compared the incoming commit with its parent.
+- [ ] No local repository checkout is available in this environment; no Go test or vet command was independently run, and no production/test source was changed. All outcomes above are from the user's committed log.
+- [ ] Do not attempt isolated remote replacements of the interpreter's cross-file invocation state. Resume implementation when a local checkout and runnable user-compatible Go environment are available for focused tests and Race validation.
+- [x] Updated only this existing plan on `main`; no branch creation/switch and no CI inspection.
