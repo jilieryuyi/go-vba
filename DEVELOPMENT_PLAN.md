@@ -26525,3 +26525,32 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No local `go-vba` checkout exists in this execution environment (container root is `/`; no repository directory was found). No Go command was independently executed and no production/test source was modified. All test outcomes above are from the user's committed log.
 - [ ] Do not perform isolated remote replacement of cross-cutting interpreter source. Resume coherent implementation when a local checkout is available for multi-file edits and focused validation.
 - [x] Updated only this existing `DEVELOPMENT_PLAN.md` on `main`; no branch creation/switch and no CI inspection.
+
+
+
+---
+
+## 2027-01-01 — Reconcile main 27a7a79; latest log contains cached normal tests only
+
+### Repository and diagnostic log
+- [x] Confirmed latest observed `main` HEAD: `27a7a7922c37b0c09c00a0aeec2e51dd527fa069` (`debug test`); its parent is the plan update `75c49159453b17349f38ed0654f2cbdb1ae1e1cb`.
+- [x] Compared the incoming log commit with its parent: only root `debug.log` changed; no production source, test source, or plan content changed in that commit.
+- [x] Read the complete current root `debug.log` (1,084 bytes). The log records `git pull` fast-forwarding `main` from `6b2428a5e` to `75c491594`, updating only `DEVELOPMENT_PLAN.md`. The subsequent test command is `go test ./... -timeout=300s`; all 11 packages report `(cached)`, exit 0.
+- [x] Checked `debug1.log`; it does not exist. The current root log inventory remains the single `debug.log` recorded by the preceding root audit.
+
+### Latest recorded test outcomes (user log; not independently executed here)
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages report cached results.
+- [ ] No uncached package test, focused interpreter test, Race test, or vet result appears in this latest log. In particular, it provides no new evidence that the known constructor Race has been fixed or rechecked.
+- [ ] The cached normal-suite result is not fresh validation for a changed source revision and does not supersede the last recorded failing interpreter Race result (six DATA RACE reports in `TestReferencedClassLookupSynchronizesWithRegistration`).
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%; no implementation or test source change is present in the incoming commit.
+- [x] The latest log commit is diagnostic-only; the preceding `75c491594` commit updates this plan. There is no new production/test revision to validate.
+- [ ] Continue the coherent invocation-state ownership migration already scoped above. Do not substitute a constructor-only mutex, shallow Context copy, or lock held across VBA/Host callbacks.
+- [ ] Preserve nested construction, `Class_Initialize` Host re-entry, caller binding restoration, constructor rollback/cleanup retry, referenced-project parent lineage, GoSub/Resume, and Close admission semantics.
+
+### Work performed and validation limits
+- [x] Read the complete latest root `debug.log`, checked for `debug1.log`, inspected the latest commit diff, and reconciled the result against the existing plan.
+- [ ] No local `go-vba` checkout is available in this execution environment (`/` contains no repository working tree). No Go command was independently executed and no production/test source was changed. Test outcomes above are from the user's committed log.
+- [ ] Do not make isolated remote replacements of cross-cutting interpreter source. Resume coherent multi-file implementation and focused validation when a local checkout is available.
+- [x] Updated only this existing `DEVELOPMENT_PLAN.md` on `main`; no branch creation/switch and no CI inspection.
