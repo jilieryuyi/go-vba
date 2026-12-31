@@ -26204,3 +26204,28 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No Go test or vet command was independently run in this assistant environment. All outcomes above are from the submitted committed log, not independent verification.
 - [ ] No production/test source was changed. Do not attempt a speculative cross-file interpreter rewrite through remote file replacements without a local checkout and runnable validation environment.
 - [x] Updated only this existing plan on main; no branch creation/switch and no CI / GitHub Actions inspection.
+
+
+---
+
+## 2027-01-01 — Reconcile main 3c2bfd7; latest log omits the known constructor Race failure
+
+### Repository and log review
+- [x] Confirmed the repository default branch is `main`; current `main` HEAD is `3c2bfd71753dc3c517f9b40b729ce2bf0e84ef9a` (`debug test`). The only other branch returned by branch search is the pre-existing `test/gosub-three-level-loop-boundaries`; no branch was created or switched.
+- [x] Compared `145067fe3f214288992b910ad49c11349d812965` to current `3c2bfd7`: exactly one file changed, root `debug.log` (445 deletions; no production source, test, or plan changes).
+- [x] Read the complete current root `debug.log`: `git checkout .` and `git pull` both exit 0; `go test ./... -timeout=300s` exits 0 and reports all 11 packages passing, but every package result is `(cached)`.
+- [x] Inspected the parent revision's `debug.log`, which tests the same source revision because the intervening commit changes only `debug.log`: `go test -race ./internal/interpreter -timeout=60s` exits 1 with six Race reports and `TestReferencedClassLookupSynchronizesWithRegistration` failing. The same parent log records `go test ./... -count=1 -timeout=60s` exit 0, `go test ./... -timeout=300s` exit 0 (cached), `go test -race -timeout=60s` exit 0 for the root package, and `go vet ./...` exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics.
+- [x] The current log removes those 445 lines of prior diagnostic evidence; this is a log-only change, not a source fix. Therefore the cached normal suite is not evidence that the known interpreter Race or package-wide vet findings have been resolved.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%; no implementation or test source changed in the current commit.
+- [x] Re-read `newClassInstanceDefinition`: it still temporarily replaces Context-wide `Variables` and `Options` with instance bindings and restores them in a defer that also performs constructor rollback cleanup.
+- [x] Re-read `newReferencedClassInstanceInTarget`: it releases the class registry lock before invoking `target.newClassInstanceDefinition`; registry lookup synchronization does not protect constructor execution state.
+- [x] Reconfirmed `executionFrame` owns statement/control-flow state (stream, labels, PC, GoSub and Resume data), not the full mutable invocation environment.
+- [ ] Continue the explicit invocation-state ownership migration; preserve nested calls, same-Context Host callback re-entry, constructor rollback and cleanup retry, caller binding restoration, project-reference parent-frame behavior, and lifecycle admission / Close ordering. Do not substitute goroutine-ID maps, shallow Context copies, or broad locks held across VBA/Host execution.
+
+### Work performed and validation limits
+- [x] Read current `debug.log`, compared current `main` with its parent, checked branch search results, and inspected the constructor, referenced-project call path, and execution-frame source.
+- [ ] No local project checkout is available in this environment; no Go command was independently run and no production/test source was modified. The current full-suite result is user-log evidence only and is cached.
+- [ ] Do not perform isolated remote replacements of the interpreter's cross-file invocation state. Resume implementation when a local checkout and runnable user-compatible Go environment are available, so the ownership migration can be validated with focused tests and Race detection.
+- [x] Only this existing plan was updated on `main`; no branch creation/switch and no CI inspection.
