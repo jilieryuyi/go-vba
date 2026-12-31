@@ -213,3 +213,119 @@ internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misus
 ===== C:\Program Files\Git\bin\bash.exe -c go vet =====
 
 ===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test -timeout=60s =====
+panic: test timed out after 1m0s
+	running tests:
+		TestHostArgumentTransactionRegistryWALFailedRefreshCannotReusePartialState (0s)
+
+goroutine 248 [running]:
+testing.(*M).startAlarm.func1()
+	C:/Program Files/Go/src/testing/testing.go:2802 +0x354
+created by time.goFunc
+	C:/Program Files/Go/src/time/sleep.go:215 +0x2d
+
+goroutine 1 [chan receive]:
+testing.(*T).Run(0x22c238e8000, {0x7ff61928b77b?, 0x40?}, 0x7ff61929b490)
+	C:/Program Files/Go/src/testing/testing.go:2109 +0x4c7
+testing.runTests.func1(0x22c238e8000)
+	C:/Program Files/Go/src/testing/testing.go:2585 +0x3e
+testing.tRunner(0x22c238e8000, 0x22c23695c58)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
+testing.runTests({0x7ff619228577, 0x1c}, {0x7ff619228577, 0x1c}, 0x22c23880090, {0x7ff6197c6780, 0x3e0, 0x3e0}, {0xc2c5a305d417d89c, 0xdfdd96075, ...})
+	C:/Program Files/Go/src/testing/testing.go:2583 +0x4f0
+testing.(*M).Run(0x22c238e6000)
+	C:/Program Files/Go/src/testing/testing.go:2443 +0x6ac
+main.main()
+	_testmain.go:2032 +0x9b
+
+goroutine 2075 [syscall]:
+syscall.syscalln(0x7ff618919e77?, 0x7ff618916fde?, {0x22c23845da0?, 0x234e5653348?, 0x234bfa5d9f8?})
+	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
+syscall.SyscallN(0x22c23845da0?, {0x22c23845da0?, 0x0?, 0x30?})
+	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x1e
+syscall.(*Proc).Call(0x7ff61886f125?, {0x22c23845da0?, 0x7ff619159b00?, 0x22c2399b001?})
+	C:/Program Files/Go/src/syscall/dll_windows.go:256 +0x1c
+syscall.(*LazyProc).Call(0x7ff6197b93c0, {0x22c23845da0, 0xb, 0xb})
+	C:/Program Files/Go/src/syscall/dll_windows.go:376 +0x4a
+github.com/jilieryuyi/go-vba.createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(0x22c23e06230, {0x22c237a9080, 0x77}, {0x7ff6192adf48, 0x22c243812d0}, 0x188d253e?)
+	D:/github/go-vba/host_argument_transaction_registry_wal_fs_windows.go:80 +0x49f
+github.com/jilieryuyi/go-vba.acquireHostArgumentTransactionWALWriterLeaseWithVerifier({0x22c2368b180, 0x6b}, 0x7ff6000001c0?)
+	D:/github/go-vba/host_argument_transaction_registry_wal_writer_lease.go:145 +0xd88
+github.com/jilieryuyi/go-vba.acquireHostArgumentTransactionWALWriterLease(...)
+	D:/github/go-vba/host_argument_transaction_registry_wal_writer_lease.go:57
+github.com/jilieryuyi/go-vba.OpenHostArgumentTransactionRegistryWAL({0x22c23a5a480?, 0x6b?})
+	D:/github/go-vba/host_argument_transaction_registry_wal.go:103 +0x38e
+github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALFailedRefreshCannotReusePartialState(0x22c23af2600)
+	D:/github/go-vba/host_argument_test.go:28592 +0xafa
+testing.tRunner(0x22c23af2600, 0x7ff61929b490)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
+created by testing.(*T).Run in goroutine 1
+	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
+exit status 2
+FAIL	github.com/jilieryuyi/go-vba	60.306s
+
+===== exit 1 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
+panic: test timed out after 1m0s
+	running tests:
+		TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendAndCheckpointPreservesHistory (0s)
+
+goroutine 2029 [running]:
+testing.(*M).startAlarm.func1()
+	C:/Program Files/Go/src/testing/testing.go:2802 +0x605
+created by time.goFunc
+	C:/Program Files/Go/src/time/sleep.go:215 +0x45
+
+goroutine 1 [chan receive]:
+testing.(*T).Run(0xc000238000, {0x140f483da, 0x5c}, 0x140f4db00)
+	C:/Program Files/Go/src/testing/testing.go:2109 +0xb56
+testing.runTests.func1(0xc000238000)
+	C:/Program Files/Go/src/testing/testing.go:2585 +0x85
+testing.tRunner(0xc000238000, 0xc000043ad0)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
+testing.runTests({0x140edaa56, 0x1c}, {0x140edaa56, 0x1c}, 0xc000236000, {0x140db77e0, 0x3e0, 0x3e0}, {0xc2c5a319b7563efc, 0xe00d12605, ...})
+	C:/Program Files/Go/src/testing/testing.go:2583 +0x9f8
+testing.(*M).Run(0xc000232000)
+	C:/Program Files/Go/src/testing/testing.go:2443 +0xf4c
+main.main()
+	_testmain.go:2032 +0x165
+
+goroutine 2026 [chan receive]:
+github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendAndCheckpointPreservesHistory(0xc0026b6000)
+	D:/github/go-vba/host_argument_test.go:26450 +0x8d4
+testing.tRunner(0xc0026b6000, 0x140f4db00)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
+created by testing.(*T).Run in goroutine 1
+	C:/Program Files/Go/src/testing/testing.go:2101 +0xb2b
+
+goroutine 2027 [syscall]:
+syscall.syscalln(0x0?, 0x1400f510d?, {0xc00037e660?, 0x0?, 0x1400204ca?})
+	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
+syscall.SyscallN(0x7fffa1c627e0, {0xc00037e660, 0xb, 0xb})
+	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x45
+syscall.(*Proc).Call(0xc0002e2900, {0xc00037e660, 0xb, 0xb})
+	C:/Program Files/Go/src/syscall/dll_windows.go:256 +0x65
+syscall.(*LazyProc).Call(0x140daa420, {0xc00037e660, 0xb, 0xb})
+	C:/Program Files/Go/src/syscall/dll_windows.go:376 +0x72
+github.com/jilieryuyi/go-vba.openHostArgumentTransactionStoreEntryAtWithAccess(0xc000400050, {0xc0001ae720, 0x2d}, 0x100081)
+	D:/github/go-vba/host_argument_transaction_store_directory_windows.go:250 +0x428
+github.com/jilieryuyi/go-vba.openHostArgumentTransactionStoreEntryAt(...)
+	D:/github/go-vba/host_argument_transaction_store_directory_windows.go:228
+github.com/jilieryuyi/go-vba.openHostArgumentTransactionWALSnapshot(0xc000400050, {0xc0026c2510, 0x83})
+	D:/github/go-vba/host_argument_transaction_registry_wal_fs_windows.go:377 +0x97
+github.com/jilieryuyi/go-vba.statHostArgumentTransactionWALSnapshot(0xc000400050, {0xc0026c2510, 0x83})
+	D:/github/go-vba/host_argument_transaction_registry_wal_fs_windows.go:364 +0x68
+github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).refreshFromDiskIfChanged(0xc0026fa000)
+	D:/github/go-vba/host_argument_transaction_registry_wal.go:338 +0x27c
+github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).Append(0xc0026fa000, {0x1, {0x140ec5ef6, 0x8}, {{0x140ec5df6, 0x8}, {0x140ee2d89, 0x20}, {0x140f2c898, 0x40}, ...}})
+	D:/github/go-vba/host_argument_transaction_registry_wal.go:233 +0x1ff
+github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendAndCheckpointPreservesHistory.func1()
+	D:/github/go-vba/host_argument_test.go:26440 +0x113
+created by github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendAndCheckpointPreservesHistory in goroutine 2026
+	D:/github/go-vba/host_argument_test.go:26438 +0x78b
+exit status 2
+FAIL	github.com/jilieryuyi/go-vba	60.347s
+
+===== exit 1 =====
