@@ -25930,3 +25930,34 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No production/test source changed and no Go command was independently executed in this assistant environment; no local repository checkout is available. Test outcomes above are from committed `debug.log`, not independent verification.
 - [ ] P008 implementation and fresh local verification remain outstanding; do not increase progress beyond 15% based on log reconciliation.
 - [x] Writes remain limited to the existing plan on `main`; no branch creation/switch and no CI inspection.
+
+
+---
+
+## 2026-12-31 — Reconcile latest debug.log (main 2d6acc8); package timeout and constructor Race persist
+
+### Repository state
+- [x] Confirmed current `main` HEAD is `2d6acc8e6b1122b3f2c6663212402dece7478632` (`debug test`), parent `135279b7571d4119b91073e5079224c38a9a5d59`.
+- [x] Enumerated the full root tree: exactly one matching log, `debug.log` (36,627 bytes; blob `0e2af6dea07bcd2c59e10d42268b5504e6842bd9`), and the single root plan `DEVELOPMENT_PLAN.md` (blob `195b78d1d581d0995be3add4d8d1c2368133f335`).
+- [x] Inspected the incoming commit diff: only `debug.log` changed. No source, test, or plan changes are present in that commit.
+- [x] The log records a fast-forward from `6ff0664a1` to `135279b75` before tests; that update was plan-only. The current commit is a diagnostic log refresh.
+
+### Latest committed test-log results
+- [ ] `go test ./... -count=1 -timeout=60s`: exit 1. Root package timed out after 60 seconds while running `TestHostArgumentTransactionRegistryWALCheckpointTruncatesAndRestores`; the other 10 packages reported pass. Treat this as a real timeout, not a clean full-suite pass.
+- [x] `go test ./... -count=1 -timeout=300s`: exit 0; all 11 packages pass (root package 65.196s).
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; six `WARNING: DATA RACE` reports; `TestReferencedClassLookupSynchronizesWithRegistration` fails (package duration 7.815s). The conflicting accesses still point to `EvaluationContext.newClassInstanceDefinition` at `class_runtime.go:1931-1935`, reached through `newReferencedClassInstanceInTarget` at `project_execution.go:532`, including deferred restoration.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, primarily Windows Automation implementation and tests.
+- [x] A separate bare `go vet` command is logged with exit 0. This does not supersede the failing `go vet ./...` result.
+- [ ] No focused interpreter Race repetition (`-count=100`) is recorded.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. Latest incoming commit changes only the test log and contains no implementation or test fix for the constructor shared-state race.
+- [ ] Continue explicit invocation-local frame migration, preserving nested frame propagation, `Class_Initialize` and Host callback re-entry, constructor rollback / cleanup retry, lifecycle admission / Close ordering, and project-reference/resource ownership. Avoid goroutine-ID maps, shallow Context copies, and locks held across VBA/Host execution.
+- [ ] Required coverage remains same-Context concurrent construction, concurrent class methods, nested construction, callback re-entry, rollback, panic/error restoration, caller binding restoration, and focused Race repetition.
+
+### Work performed this iteration
+- [x] Read the complete latest root `debug.log`, enumerated every root `debug*.log`, and inspected the latest commit diff.
+- [x] Reconciled all logged command outcomes, distinguishing the 60-second timeout from the 300-second full-suite pass and distinguishing `go vet` from `go vet ./...`.
+- [ ] No production/test source changed and no Go command was independently executed in this assistant environment; no local checkout is available. Results above are from the committed log, not independent verification.
+- [ ] P008 implementation and fresh local verification remain outstanding; progress remains 15%.
+- [x] Only the existing plan is updated on `main`; no branch creation/switch and no CI inspection.
