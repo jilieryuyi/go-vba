@@ -26307,3 +26307,40 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No local repository checkout is available in this environment; no Go test or vet command was independently run, and no production/test source was changed. All outcomes above are from the user's committed log.
 - [ ] Do not attempt isolated remote replacements of the interpreter's cross-file invocation state. Resume implementation when a local checkout and runnable user-compatible Go environment are available for focused tests and Race validation.
 - [x] Updated only this existing plan on `main`; no branch creation/switch and no CI inspection.
+
+
+---
+
+## 2027-01-01 — Reconcile main 18dd078; repeat constructor Race and refine invocation ownership boundary
+
+### Repository and root log review
+- [x] Confirmed default branch `main`; observed HEAD: `18dd078065d0055c254b2213791679f080773300` (`debug test`).
+- [x] Compared `063d98a4d73580f216fb3edba5486cda2bc1c612` to `18dd078065d0055c254b2213791679f080773300`: only root `debug.log` changed (47 additions, 47 deletions); no production source, test source, or plan changes.
+- [x] Read the complete root `debug.log` (470 lines). The log's pull fast-forwards `main` from `457363c` to `063d98a`, changing only `DEVELOPMENT_PLAN.md`; the tests therefore run against source unchanged from the prior test batch. Current `18dd078` itself changes only `debug.log`.
+
+### Latest recorded test outcomes
+- [x] `go test ./... -count=1 -timeout=60s`: exit 0; all 11 packages pass uncached. Root package 27.158s; interpreter 1.605s; runtime 2.426s.
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; six `WARNING: DATA RACE` reports; `TestReferencedClassLookupSynchronizesWithRegistration` fails (0.20s; interpreter package 6.847s). All six reports identify concurrent reads/writes in `EvaluationContext.newClassInstanceDefinition` at `class_runtime.go:1931-1932`, reached through `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, concentrated in Windows Automation source and tests; separate from P008.
+- [x] `go test ./... -timeout=300s`: exit 0, but all 11 packages are cached; not fresh validation.
+- [x] Log records checkout and pull exit 0. These are user-provided log outcomes, not commands independently executed in this session.
+
+### P008 — refined field ownership / lifetime boundary
+- [ ] Remains P1 / in progress / 15%; no production or test source changed in the incoming commit.
+- [x] Re-read the current `EvaluationContext` field declarations, class-construction body, module activation, public procedure activation, project-frame handoff, and `executionFrame` implementation. The defect is not fixed: class construction still assigns `c.Variables, c.Options = instance.fields, definition.options` and restores both in a defer.
+- [x] Refined the ownership split to avoid treating every mutable Context field as one undifferentiated frame:
+  - **Context/lifecycle-owned (remain on Context):** operation admission and Close counters/locks/atomics; cleanup registries and retained cleanup obligations; class-instance registration/ownership; event/proxy synchronization; project/reference registries and immutable project metadata; shared module/class/type definitions and persistent Static storage registries.
+  - **Evaluation-root or nested invocation state (must be explicitly carried, not swapped on shared Context):** active variable Environment and ModuleOptions; active standard-module binding; class declaration scope; current object and With receiver/cell stacks; error-handler state; pending call-site span; call/error stack. These values must be inherited or intentionally shadowed by nested evaluation, with a clear parent/child restoration rule.
+  - **Procedure activation state:** current procedure Static Environment and its activation flag; procedure call-depth/activation bookkeeping; procedure GoSub owner and active GoSub cursor. Persistent Static storage remains module/procedure-owned shared state, while the pointer selecting the currently active procedure Static scope is activation-local.
+  - **Execute/control-flow state:** statement stream, labels, PC, GoSub return stack, and Resume continuation belong to `executionFrame` (already partly implemented). Do not move these into the general invocation object or duplicate their ownership.
+  - **Project execution lineage:** pass the parent `projectExecutionFrame` explicitly across project boundaries; do not discover it by temporarily mutating `c.activeProjectFrame`. Coordinator admission/leave remains lifecycle/coordinator-owned.
+  - **Legacy depth cursors:** `executeDepth` and related counters require a complete read/write audit before migration/removal; the current source comments already say atomic activity counters are authoritative when class-disposal roots overlap.
+- [x] Confirmed the first safe architectural seam is the evaluation-state access path, not an isolated constructor mutex: module activation, public procedure activation, constructor field initialization, `Class_Initialize`, member calls, Host callback re-entry, and project-qualified calls all currently read/write the same Context receiver fields. The explicit state must be threaded through those paths, while shared registries and lifecycle admission stay on Context.
+- [ ] Implementation must additionally audit concurrent access to persistent module Static environments and class-instance shared state. Moving only the selected-state pointer does not make shared persistent storage safe by itself; synchronize storage at its actual ownership boundary without holding locks across VBA/Host callbacks.
+- [ ] Required regression coverage remains same-Context concurrent referenced construction, concurrent class methods, nested construction, `Class_Initialize` Host re-entry, constructor error/panic rollback and cleanup retry, caller binding restoration, project-reference parent lineage, and focused Race repetition.
+
+### Work performed and validation limits
+- [x] Re-read the full current root `debug.log`, compared incoming commit, and re-read current source for Context fields, constructor swap/restore, module activation, public procedure activation, project lineage, and execution-frame ownership.
+- [x] Checked the active container for an existing `go-vba` checkout; none is present. No Go test/vet command was independently run, and no source/test edit is claimed.
+- [ ] Do not use remote single-file replacement for this cross-cutting migration. Resume implementation when the user's local checkout is available to the execution environment, so a coherent change can be made and validated with focused tests and Race detection.
+- [x] Updated only the existing `DEVELOPMENT_PLAN.md` on `main`; no branch creation/switch and no CI inspection.
