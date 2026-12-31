@@ -27461,3 +27461,32 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No local `go-vba` working tree or Go execution tool is available in this session. No Go command was independently run; no production or test source was changed. All test results above are from the user's committed root log.
 - [ ] Do not attempt isolated remote source-file replacement for this cross-module change. A coherent local checkout is still required for implementation and focused Race validation.
 - [x] Only the canonical `DEVELOPMENT_PLAN.md` is updated in this reconciliation; no CI information was inspected or used.
+
+
+## 2027-01-01 — Reconcile latest root debug.log (main 1262173); invocation-state race persists
+
+### Repository and diagnostic log
+- [x] Confirmed current `main` HEAD: `1262173cc52ba6757f6dde5239d122d8fb185045`; the incoming commit changes only root `debug.log`. Its recorded pull fast-forwards from `02c9e3aa5` to `e3cdc99f4`, the prior plan-only reconciliation; no production or test source changed.
+- [x] Enumerated branches: `main` and the pre-existing `test/gosub-three-level-loop-boundaries`. No branch was created or switched.
+- [x] Read the complete root `debug.log`: 33,286 bytes / 455 lines; blob `c9dcadcabe3322300e659d9ddeaddcf23caeb68e`. It is the only root `debug*.log` found in the latest root listing; `debug1.log` and `debug2.log` are absent.
+- [x] Verified the latest commit diff: only `debug.log` changed; no source or test code changed.
+
+### Latest user-provided test outcomes (from log; not independently executed)
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; interpreter package FAIL after 9.163s. Exactly six `WARNING: DATA RACE` blocks; `TestReferencedClassLookupSynchronizesWithRegistration` fails.
+- [x] Race traces still identify `EvaluationContext.newClassInstanceDefinition` reading/writing the shared state at `class_runtime.go:1931–1932`, with deferred restoration at line 1935; call path remains `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages report `(cached)`. Cached output only; it is not fresh validation of current source.
+- [ ] `go vet ./...`: exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics, predominantly Windows Automation implementation and tests. Keep separately tracked; do not change Go/toolchain or project configuration.
+
+### P008 — invocation-state ownership: expanded ownership boundary
+- [ ] Remains P1 / in progress / 15%. No implementation progress can be claimed: the incoming commit is log-only and the Race reproducer remains failing.
+- [x] Re-read current `context.go` execution-state declarations and procedure activation code. `operationMu` admission is explicitly counted rather than serialized so Host callbacks may re-enter the same Context. It is therefore a lifecycle admission mechanism, not an execution-state isolation boundary.
+- [x] Confirmed the shared mutable activation surface is broader than constructor `Variables` / `Options`: `currentModule`, `declarationScope`, `currentStaticLocals`, `currentProcedureStatic`, `currentObject`, `resumeState`, `executeDepth`, `procedureGoSubScope`, `activeGoSubCursor`, `withStack` / `withCellStack`, `callDepth`, `callStack`, `activeProjectFrame`, and related binding/execution cursors are stored on `EvaluationContext`.
+- [x] `invokeProcedureDeclaration` currently snapshots and replaces several of these fields, including `Variables`, `Options`, module binding, Static binding, Resume state, execution depth and project frame, then restores them through defers. This confirms P008 must migrate activation ownership across procedure entry/exit and nested execution, not just patch the class constructor.
+- [ ] Design and implement a coherent activation-state boundary while keeping registries, cleanup ownership, operation admission, and project identity Context-owned. Preserve nested constructors, Host callback re-entry, ByRef/caller binding restoration, constructor rollback and retryable cleanup, referenced-project parent lineage, GoSub/Resume continuation ownership, and Close admission ordering. Do not serialize all operations, use a constructor-only mutex, shallow-copy EvaluationContext, infer goroutine identity, or hold locks across VBA/Host callbacks.
+- [ ] Continue using the existing referenced-class concurrency regression as the focused reproducer and extend it only where necessary to verify invocation isolation and nested/reentrant semantics.
+
+### Work performed and validation limits
+- [x] Rechecked current `main`, branches, complete root log, command exits, cached package markers, all six Race warnings, and the latest commit diff; re-read the constructor, referenced-class lookup, Context activation fields, and procedure activation save/restore path.
+- [ ] No local `go-vba` working tree or Go execution tool is available in this session. No Go command was independently executed and no production/test source was modified. All test outcomes above are from the user's committed `debug.log`.
+- [ ] Do not attempt this cross-module refactor through isolated remote source-file replacement. Resume implementation and targeted Race validation only when a coherent local checkout is available.
+- [x] Only the canonical `DEVELOPMENT_PLAN.md` is changed by this reconciliation; no CI information was inspected or used.
