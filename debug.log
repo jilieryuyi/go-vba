@@ -11,104 +11,69 @@ Already up to date.
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -timeout=60s =====
 PASS
-ok  	github.com/jilieryuyi/go-vba	46.590s
+ok  	github.com/jilieryuyi/go-vba	49.702s
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
 panic: test timed out after 1m0s
 	running tests:
-		TestFileTransactionStagingStoreConcurrentIdenticalSave (1s)
+		TestStagingCrashBoundarySubprocess (0s)
+		TestStagingCrashBoundarySubprocess/after-temp-create (0s)
 
-goroutine 2343 [running]:
+goroutine 1114 [running]:
 testing.(*M).startAlarm.func1()
 	C:/Program Files/Go/src/testing/testing.go:2802 +0x605
 created by time.goFunc
 	C:/Program Files/Go/src/time/sleep.go:215 +0x45
 
 goroutine 1 [chan receive]:
-testing.(*T).Run(0xc000002400, {0x140f1490a, 0x36}, 0x140f4d7c0)
+testing.(*T).Run(0xc0001c0000, {0x140ee5ea8, 0x22}, 0x140f4e8b0)
 	C:/Program Files/Go/src/testing/testing.go:2109 +0xb56
-testing.runTests.func1(0xc000002400)
+testing.runTests.func1(0xc0001c0000)
 	C:/Program Files/Go/src/testing/testing.go:2585 +0x85
-testing.tRunner(0xc000002400, 0xc000043ad0)
+testing.tRunner(0xc0001c0000, 0xc000043ad0)
 	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
-testing.runTests({0x140edaa56, 0x1c}, {0x140edaa56, 0x1c}, 0xc00000a108, {0x140db77e0, 0x3e0, 0x3e0}, {0xc2c5a709e71e55ec, 0xdfad6fd51, ...})
+testing.runTests({0x140edaa56, 0x1c}, {0x140edaa56, 0x1c}, 0xc0001be000, {0x140db77e0, 0x3e0, 0x3e0}, {0xc2c5a73b899c8ebc, 0xdfce8a06d, ...})
 	C:/Program Files/Go/src/testing/testing.go:2583 +0x9f8
-testing.(*M).Run(0xc00013c140)
+testing.(*M).Run(0xc0001ba000)
 	C:/Program Files/Go/src/testing/testing.go:2443 +0xf4c
 main.main()
 	_testmain.go:2032 +0x165
 
-goroutine 2335 [syscall]:
-syscall.syscalln(0x0?, 0x0?, {0xc000a07378?, 0x76?, 0x76?})
+goroutine 2294 [syscall]:
+syscall.syscalln(0x1000000?, 0x0?, {0xc000363728?, 0xc000685208?, 0x200000001?})
 	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
-syscall.SyscallN(0x7fffa0c170a0, {0xc000a07378, 0x1, 0x1})
+syscall.SyscallN(0x7fffa0c16f90, {0xc000363728, 0x2, 0x2})
 	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x45
-syscall.DeleteFile(0xc000395a40)
-	C:/Program Files/Go/src/syscall/zsyscall_windows.go:570 +0xcb
-os.Remove({0xc00214f740, 0x76})
-	C:/Program Files/Go/src/os/file_windows.go:230 +0x16b
-github.com/jilieryuyi/go-vba.removeHostArgumentTransactionStagingMarkerAtRoot({0xc00000efc0, 0x5b}, {0xc00214e41c, 0x1a}, {0x140f60b68, 0xc0003cd180}, {0xc0003c6540, 0xda, 0x18b?})
-	D:/github/go-vba/host_argument_transaction_staging_writer_marker_other.go:33 +0x35b
-github.com/jilieryuyi/go-vba.removeHostArgumentTransactionStagingWriterMarkerLocked(0xc0003905f0)
-	D:/github/go-vba/host_argument_transaction_staging_writer_lease.go:211 +0x4b8
-github.com/jilieryuyi/go-vba.(*hostArgumentTransactionStagingWriterLease).release(0xc0003905f0)
-	D:/github/go-vba/host_argument_transaction_staging_writer_lease.go:244 +0x2b0
-github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save.func1()
-	D:/github/go-vba/host_argument_transaction_staging_store.go:147 +0x52
-github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc0002d4c30, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
-	D:/github/go-vba/host_argument_transaction_staging_store.go:207 +0x1f25
-github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
-	D:/github/go-vba/host_argument_test.go:32260 +0x207
-created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2286
-	D:/github/go-vba/host_argument_test.go:32257 +0x325
+syscall.WaitForSingleObject(0xb14, 0xffffffff)
+	C:/Program Files/Go/src/syscall/zsyscall_windows.go:1159 +0xe6
+os.(*Process).wait(0xc000134380)
+	C:/Program Files/Go/src/os/exec_windows.go:28 +0xdb
+os.(*Process).Wait(...)
+	C:/Program Files/Go/src/os/exec.go:346
+os/exec.(*Cmd).Wait(0xc00004a9c0)
+	C:/Program Files/Go/src/os/exec/exec.go:930 +0xb0
+os/exec.(*Cmd).Run(0xc00004a9c0)
+	C:/Program Files/Go/src/os/exec/exec.go:632 +0x55
+github.com/jilieryuyi/go-vba.TestStagingCrashBoundarySubprocess.func3(0xc0003f8400)
+	D:/github/go-vba/host_argument_test.go:31708 +0x4f1
+testing.tRunner(0xc0003f8400, 0xc0007a6380)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
+created by testing.(*T).Run in goroutine 2293
+	C:/Program Files/Go/src/testing/testing.go:2101 +0xb2b
 
-goroutine 2329 [sync.Mutex.Lock]:
-internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0xc0?, 0xc000c04100?)
-	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
-internal/sync.(*Mutex).lockSlow(0x141628850)
-	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
-internal/sync.(*Mutex).Lock(0x141628850)
-	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
-sync.(*Mutex).Lock(0xc001ef80c0?)
-	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
-github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc0002d4c30, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
-	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
-github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
-	D:/github/go-vba/host_argument_test.go:32260 +0x207
-created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2286
-	D:/github/go-vba/host_argument_test.go:32257 +0x325
-
-goroutine 2327 [sync.Mutex.Lock]:
-internal/sync.runtime_SemacquireMutex(0x140d352f0?, 0x0?, 0xc000c86100?)
-	C:/Program Files/Go/src/runtime/sema.go:95 +0x25
-internal/sync.(*Mutex).lockSlow(0x141628850)
-	C:/Program Files/Go/src/internal/sync/mutex.go:149 +0x1f3
-internal/sync.(*Mutex).Lock(0x141628850)
-	C:/Program Files/Go/src/internal/sync/mutex.go:70 +0x45
-sync.(*Mutex).Lock(0xc00202a000?)
-	C:/Program Files/Go/src/sync/mutex.go:46 +0x15
-github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionStagingStore).Save(0xc0002d4c30, {0x140f5b898, 0x141626100}, {{0x140ed377d, 0x17}, {0x140ec832c, 0xc}, {0x140ed5e8d, 0x19}, {0x140ec4f45, ...}, ...}, ...)
-	D:/github/go-vba/host_argument_transaction_staging_store.go:142 +0x1b2
-github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave.func1()
-	D:/github/go-vba/host_argument_test.go:32260 +0x207
-created by github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave in goroutine 2286
-	D:/github/go-vba/host_argument_test.go:32257 +0x325
-
-goroutine 2286 [sync.WaitGroup.Wait]:
-sync.runtime_SemacquireWaitGroup(0x14005c3ff?, 0x40?)
-	C:/Program Files/Go/src/runtime/sema.go:114 +0x2e
-sync.(*WaitGroup).Wait(0xc000b7dca0)
-	C:/Program Files/Go/src/sync/waitgroup.go:206 +0xc5
-github.com/jilieryuyi/go-vba.TestFileTransactionStagingStoreConcurrentIdenticalSave(0xc000342000)
-	D:/github/go-vba/host_argument_test.go:32264 +0x5b9
-testing.tRunner(0xc000342000, 0x140f4d7c0)
+goroutine 2293 [chan receive]:
+testing.(*T).Run(0xc0003f8200, {0x140ecc34f, 0x11}, 0xc0007a6380)
+	C:/Program Files/Go/src/testing/testing.go:2109 +0xb56
+github.com/jilieryuyi/go-vba.TestStagingCrashBoundarySubprocess(0xc0003f8200)
+	D:/github/go-vba/host_argument_test.go:31698 +0x533
+testing.tRunner(0xc0003f8200, 0x140f4e8b0)
 	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
 created by testing.(*T).Run in goroutine 1
 	C:/Program Files/Go/src/testing/testing.go:2101 +0xb2b
 exit status 2
-FAIL	github.com/jilieryuyi/go-vba	60.138s
+FAIL	github.com/jilieryuyi/go-vba	61.710s
 
 ===== exit 1 =====
 
