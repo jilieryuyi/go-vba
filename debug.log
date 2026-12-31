@@ -26,7 +26,7 @@ ok  	github.com/jilieryuyi/go-vba/internal/typelib	(cached)
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
 PASS
-ok  	github.com/jilieryuyi/go-vba	57.257s
+ok  	github.com/jilieryuyi/go-vba	53.902s
 
 ===== exit 0 =====
 
