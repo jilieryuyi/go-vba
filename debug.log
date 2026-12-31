@@ -212,13 +212,13 @@ internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misus
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -timeout=60s =====
 PASS
-ok  	github.com/jilieryuyi/go-vba	33.060s
+ok  	github.com/jilieryuyi/go-vba	30.351s
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
 PASS
-ok  	github.com/jilieryuyi/go-vba	47.458s
+ok  	github.com/jilieryuyi/go-vba	48.813s
 
 ===== exit 0 =====
 
