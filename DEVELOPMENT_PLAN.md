@@ -1,3 +1,23 @@
+## 2027-01-01 — Reconcile debug.log commit cd9e0fb; full suite is cached only
+
+### Repository and root diagnostic log
+- [x] Inspected the latest observed log commit `cd9e0fb0f8acec7a0c7530c1c452e54e67f50325` (`debug test`). Its complete diff changes only root `debug.log`; no production source, test source, or plan file changed in that commit.
+- [x] Read the complete `debug.log` at that commit (blob `148a4928f91dd8fccb885e69af224111f344664c`). It records `git checkout .` with exit 0, then `git pull` with exit 0, fast-forwarding from `1a1f272a4` to `d41d9eaea` with only `DEVELOPMENT_PLAN.md` changed.
+- [x] The log records `go test ./... -timeout=300s` with exit 0. All 11 packages report `(cached)`: root, ast, interpreter, lexer, parser, project, runtime, semantic, source, token, and typelib.
+- [ ] No fresh uncached focused test or interpreter Race run appears in this log. The cached result does not validate new source changes or supersede the known P008 Race failure.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. The incoming commit changes only the diagnostic log; it contains no production or test implementation.
+- [ ] The known shared-Context constructor binding race remains unresolved. Continue the coherent multi-file invocation-state migration with focused regression tests and targeted Race validation; do not use a constructor-only mutex, shallow Context copy, goroutine identity, or a lock spanning VBA/Host callbacks.
+
+### Work performed and validation limits
+- [x] Compared the incoming commit diff, read the full root log, and reconciled its command/exit markers.
+- [ ] No local `go-vba` working tree is available in the execution environment. No Go command was independently executed and no production/test source was modified; the test outcome is from the user's committed log.
+- [x] Stayed on `main`; no branch creation/switch and no CI / GitHub Actions inspection.
+- [x] This plan update is documentation-only; no test command is required.
+
+---
+
 ## 2027-01-01 — Reconcile main 1a1f272; latest debug.log still contains cached suite only
 
 ### Repository and root diagnostic log
