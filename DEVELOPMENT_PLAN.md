@@ -27543,3 +27543,30 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No coherent local checkout or Bash/Go execution tool is available in this session. No Go command was independently executed and no production/test source was modified. All test outcomes above are user-provided log evidence.
 - [ ] Do not attempt isolated remote replacement of the cross-module source files. P008 implementation and focused validation remain blocked until a coherent local working tree is available.
 - [x] Only this canonical `DEVELOPMENT_PLAN.md` reconciliation is being committed; no CI information was inspected or used.
+
+
+## 2027-01-01 — Reconcile latest root debug.log (main 6af7a65); P008 Race remains reproducible
+
+### Repository and log
+- [x] Confirmed latest observed `main` HEAD before this plan update: `6af7a65052f11ad53fcceea362a737af63774c23` (`debug test`), parent `8b0b91894f2115b5a34cb6894b81412b02fd45a9`.
+- [x] Enumerated branches: `main` and the pre-existing `test/gosub-three-level-loop-boundaries`; no branch was created or switched.
+- [x] Read the complete root `debug.log`: 33,285 characters / 455 lines; blob SHA `6b513b63a34f2b324c83665a78b98d0c976f1574`. It is the only root `debug*.log` file.
+- [x] Latest incoming commit changes only `debug.log`; it contains no production or test source change. Its pull step fast-forwards from `4597fd85d` to `8b0b91894`, bringing in only the previous plan reconciliation.
+
+### Latest user-provided test outcomes (log evidence; not independently executed)
+- [ ] `go test -race ./internal/interpreter -timeout=60s`: exit 1; interpreter package FAIL after 7.002s. Exactly six `WARNING: DATA RACE` reports; `TestReferencedClassLookupSynchronizesWithRegistration` fails.
+- [x] Race reports still identify concurrent reads/writes in `EvaluationContext.newClassInstanceDefinition` at `class_runtime.go:1931–1932`, with deferred shared-state restoration at line 1935; call path remains `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] `go vet ./...`: exit 1; 197 `possible misuse of unsafe.Pointer` diagnostics, predominantly in Windows Automation source and test files. Track separately; do not change Go/toolchain or project configuration.
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages report `(cached)`. This is cached output, not fresh verification of current source.
+- [ ] Do not treat the cached all-package result as evidence that the targeted Race failure is resolved; the Race command in this same log still fails.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. Latest source commit is log-only; no production/test implementation landed and the focused Race reproducer still fails.
+- [x] Latest race trace reproduces the same shared activation-state ownership defect previously identified in constructor activation and the referenced-class lookup path.
+- [ ] Required implementation remains a coherent invocation-state ownership migration across constructor and procedure activation boundaries. Preserve nested construction, `Class_Initialize` Host callback re-entry, caller binding restoration, constructor rollback/cleanup retry, referenced-project parent lineage, GoSub/Resume continuation ownership, and Close admission ordering. Avoid constructor-only locks, global operation serialization, shallow Context copies, goroutine identity, and locks held across VBA/Host callbacks.
+
+### Work and validation limits
+- [x] Rechecked latest `main`, branch list, complete root log, command boundaries and exit markers, six Race reports, 197 vet diagnostics, cached status of all 11 packages, and latest commit diff.
+- [ ] No coherent local checkout or Bash/Go execution tool is available in this session. No Go command was independently run and no production/test source was modified. All test outcomes above are from the user's committed `debug.log`.
+- [ ] Do not attempt isolated remote replacement of the cross-module source files. P008 implementation and focused Race validation remain blocked until a coherent local working tree is available.
+- [x] This reconciliation changes only the canonical `DEVELOPMENT_PLAN.md`; no CI information was inspected or used.
