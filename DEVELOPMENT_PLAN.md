@@ -1,3 +1,35 @@
+## 2027-01-01 — Reconcile latest main debug.log (6d99146); P008 and Windows Automation checkptr failures persist
+
+### Repository and latest root diagnostic log
+- [x] Confirmed `main` HEAD is `6d99146bfbf7d78b7048f773080cee53ed90a5a9` (`debug test`); its only changed file is root `debug.log`. No production source, test source, or plan file changed in this commit.
+- [x] Confirmed the only existing branches are `main` and the pre-existing `test/gosub-three-level-loop-boundaries`; no branch was created or switched.
+- [x] Read the complete current root `debug.log`: 41,992 bytes / 603 lines; blob `fa932958a23a4af8153ce480ee025d3f542be369`. Root listing shows it is the only root `debug*.log` file.
+- [x] Latest log records `git checkout .` exit 0 and `git pull` exit 0 with “Already up to date”; no source update was pulled during this batch.
+
+### Latest user-provided test outcomes (from complete log; not independently executed here)
+- [x] `go test -timeout=60s`: exit 0; root package PASS (29.679s).
+- [x] `go test -race -timeout=60s`: exit 0; root package PASS (46.269s). This does not cover the failing interpreter/runtime paths in the subsequent all-package Race run.
+- [x] `go test ./... -timeout=300s`: exit 0; all 11 packages are marked `(cached)`. This is cached evidence only, not fresh validation.
+- [ ] `go test -race ./... -timeout=60s`: exit 1. Exactly six `WARNING: DATA RACE` reports; `TestReferencedClassLookupSynchronizesWithRegistration` fails in `internal/interpreter`. The reports still identify concurrent access in `EvaluationContext.newClassInstanceDefinition` at `class_runtime.go:1931–1935`, reached through `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] The same all-package Race run aborts `internal/runtime` with `fatal error: checkptr: pointer arithmetic result points to invalid allocation`. Stack: `AdoptNativeAutomationDispatchReference` at `automation_dispatch_reference_windows.go:65`, called from `NativeAutomationByRefArgument.readNative` at `automation_byref_windows.go:414`, in `TestNativeAutomationByRefSyncRetainsRejectedDispatchUntilReleaseSucceeds` at `automation_byref_windows_test.go:436`.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, predominantly in Windows Automation source and tests. Keep this separate from the specific checkptr stack; do not weaken vet/checkptr or change Go/toolchain/project configuration.
+- [x] Earlier plain `go vet` (without `./...`) logged exit 0; do not conflate it with the failing all-package vet command.
+
+### P008 — invocation-state ownership
+- [ ] Remains P1 / in progress / 15%. The latest commit changes only `debug.log`; no production or test implementation landed, and the focused Race failure remains.
+- [x] Re-read current `class_runtime.go` and `project_execution.go`: constructor still swaps shared `c.Variables` / `c.Options` and restores them in a defer; referenced class construction calls `target.newClassInstanceDefinition(definition)` after releasing the class registry lock. Registry locking does not provide invocation-state ownership.
+- [ ] Continue the coherent activation-state ownership migration across constructor and procedure activation boundaries. Preserve nested construction, `Class_Initialize` Host callback re-entry, caller binding restoration, constructor rollback/cleanup retry, referenced-project parent lineage, GoSub/Resume continuation ownership, and Close admission ordering. Avoid constructor-only mutexes, global operation serialization, shallow Context copies, goroutine identity, and locks held across VBA/Host callbacks.
+- [ ] Keep the Windows Automation pointer-provenance defect as a separate follow-up; inspect the complete ByRef native value → dispatch adoption → release ownership path before changing unsafe-pointer handling.
+
+### Work performed and validation limits
+- [x] Re-read the complete latest root log, checked all command boundaries and exit markers, counted six Race warnings and 197 vet diagnostics, checked the root listing, branch list, latest commit diff, and implicated source locations.
+- [ ] No Go command was independently run in this session; all test results above are from the user's committed `debug.log`.
+- [ ] Attempted to obtain a coherent local checkout, but `git clone` could not resolve `github.com` in this execution environment. No local Bash/Go test cycle is available. No production or test source was modified.
+- [ ] Do not attempt isolated GitHub contents-API replacement for this cross-module concurrency change. Resume implementation and focused validation only when a coherent local checkout and test execution environment are available.
+- [x] This entry updates only the canonical `DEVELOPMENT_PLAN.md`; stayed on `main`, created/switched no branch, and did not inspect or use CI results.
+
+---
+
 ## 2027-01-01 — Reconcile latest root debug.log (main 1743a58); interpreter Race and Windows checkptr failures remain
 
 ### Repository and diagnostic log
