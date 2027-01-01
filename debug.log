@@ -6,11 +6,15 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   6d99146bf..7ed7c580e  main       -> origin/main
-Updating 6d99146bf..7ed7c580e
+   2955f1bc4..c7aca71b4  main       -> origin/main
+Updating 2955f1bc4..c7aca71b4
 Fast-forward
- DEVELOPMENT_PLAN.md | 32 ++++++++++++++++++++++++++++++++
- 1 file changed, 32 insertions(+)
+ DEVELOPMENT_PLAN.md | 22 ++++++++++++++++++++++
+ 1 file changed, 22 insertions(+)
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go vet =====
 
 ===== exit 0 =====
 
@@ -215,6 +219,12 @@ internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misus
 
 ===== exit 1 =====
 
+===== C:\Program Files\Git\bin\bash.exe -c go test -timeout=60s =====
+PASS
+ok  	github.com/jilieryuyi/go-vba	28.887s
+
+===== exit 0 =====
+
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./... -timeout=300s =====
 ok  	github.com/jilieryuyi/go-vba	(cached)
 ok  	github.com/jilieryuyi/go-vba/internal/ast	(cached)
@@ -227,5 +237,11 @@ ok  	github.com/jilieryuyi/go-vba/internal/semantic	(cached)
 ok  	github.com/jilieryuyi/go-vba/internal/source	(cached)
 ok  	github.com/jilieryuyi/go-vba/internal/token	(cached)
 ok  	github.com/jilieryuyi/go-vba/internal/typelib	(cached)
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
+PASS
+ok  	github.com/jilieryuyi/go-vba	38.658s
 
 ===== exit 0 =====
