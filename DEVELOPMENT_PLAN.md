@@ -1,3 +1,34 @@
+## 2027-01-01 — Reconcile latest root debug.log (main e2d021c)
+
+### Repository and log state
+- [x] Confirmed `main` HEAD is `e2d021cf3c5fe98c5f8c7a0fac297f7697e2d053` (`debug test`), parent `c7aca71b41a09991efe2a151f64bd335251f931f`.
+- [x] Compared the incoming commit: it changes only root `debug.log`; no production source, test source, or plan file changed.
+- [x] Enumerated the repository root: `debug.log` is the only root `debug*.log` file (20,882 bytes; blob `60ecf9c2a69a719b6bd8b7295adffb0aef23a70b`).
+- [x] Confirmed existing branches are `main` and the pre-existing `test/gosub-three-level-loop-boundaries`; no branch was created or switched.
+- [x] Read the complete current root `debug.log`. It records `git checkout .` exit 0 and a successful fast-forward `git pull` from `2955f1bc4` to `c7aca71b4`, containing only the preceding plan update.
+
+### Test results in the current log (user-provided; not independently executed)
+- [x] `go vet`: exit 0.
+- [ ] `go vet ./...`: exit 1, with 197 `possible misuse of unsafe.Pointer` diagnostics, predominantly in Windows Automation source and test files. This remains an unresolved diagnostic set; do not weaken vet/checkptr or alter Go/toolchain/project configuration.
+- [x] `go test -timeout=60s`: exit 0; root package PASS in 28.887s. This is a fresh root-package run according to the user's log.
+- [x] `go test -race -timeout=60s`: exit 0; root package PASS in 38.658s. This covers the root package only and does not establish that the interpreter race is fixed.
+- [ ] `go test ./... -timeout=300s`: exit 0, but all 11 package results are marked `(cached)`. This confirms cached successful results only, not a fresh all-package run.
+- [ ] The current log contains no `go test -race ./...` command, no interpreter Race detector result, and no checkptr stack. Therefore this batch provides no new evidence that the previously observed `internal/interpreter` races or Windows Automation checkptr failure have been fixed or re-triggered. Keep both earlier failures open.
+
+### P008 and separate Windows Automation follow-up
+- [ ] P008 remains P1 / in progress / 15%; no implementation or test source changed in the latest commit. The root-only Race pass does not cover `internal/interpreter`.
+- [ ] Continue the coherent invocation-state ownership migration across constructor and procedure activation boundaries. Preserve nested construction, `Class_Initialize` Host callback re-entry, caller binding restoration, constructor rollback/cleanup retry, referenced-project parent lineage, GoSub/Resume continuation ownership, and Close admission ordering. Avoid constructor-only mutexes, global operation serialization, shallow Context copies, goroutine identity, and locks held across VBA/Host callbacks.
+- [ ] Keep the Windows Automation pointer-provenance/checkptr defect separate from P008 and the broader vet diagnostics. Inspect the complete ByRef native value → dispatch adoption → release ownership path before changing unsafe-pointer handling.
+
+### Work performed and validation limits
+- [x] Re-read the complete latest root log, checked command boundaries and exit markers, confirmed the latest commit diff, root diagnostic-log inventory, and existing branches.
+- [ ] No Go command was independently run in this session; all test outcomes above come from the user's committed `debug.log`.
+- [ ] The execution container has no repository checkout. A fresh `git ls-remote https://github.com/jilieryuyi/go-vba.git refs/heads/main` attempt failed because `github.com` could not be resolved. No production or test source was modified, and no isolated GitHub contents edits were attempted for the cross-module concurrency or unsafe-pointer fixes.
+- [ ] Continue implementation and focused validation only when a coherent local checkout and Go execution environment are available. Do not inspect or use CI results.
+- [x] Updated this canonical plan incrementally on `main`; no branch creation/switch and no CI inspection.
+
+---
+
 ## 2027-01-01 — Review latest root debug.log (main 2955f1b)
 
 ### Repository and log state
