@@ -224,3 +224,13 @@ ok  	github.com/jilieryuyi/go-vba/internal/token	(cached)
 ok  	github.com/jilieryuyi/go-vba/internal/typelib	(cached)
 
 ===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
+PASS
+ok  	github.com/jilieryuyi/go-vba	39.817s
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go vet =====
+
+===== exit 0 =====
