@@ -27939,3 +27939,31 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No Go command was independently run. The current container is `/`, not a Git worktree (`git rev-parse --show-toplevel` reports no repository), and `git ls-remote https://github.com/jilieryuyi/go-vba.git refs/heads/main` fails because `github.com` cannot be resolved. No coherent local checkout or Go execution environment is available; no production/test source was modified.
 - [ ] Do not use isolated GitHub Contents edits for the cross-module concurrency or unsafe-pointer fixes. Resume implementation only with a coherent checkout and executable Go environment. Do not inspect or use CI results.
 - [x] This entry is an incremental update to the canonical plan only; no CI information was inspected or used.
+
+
+---
+
+## 2027-01-01 — Reconcile newest root debug.log (main f8832a1)
+
+### Repository and incoming user commit
+- [x] Confirmed latest `main` commit is `f8832a1bda6a6ef04d366cdb74c33927c3d22dee` (`debug test`); its only changed file is root `debug.log`.
+- [x] Confirmed the incoming log records `git pull` as `Already up to date`; no production or test-source changes were included.
+- [x] Checked the root directory inventory: `DEVELOPMENT_PLAN.md` and `debug.log` are the only matching plan/log files; no additional root `debug*.log` was present.
+- [x] Existing branches remain `main` and `test/gosub-three-level-loop-boundaries`; no branch was created or switched.
+
+### Latest user-provided test outcomes (not independently executed)
+- [x] Retrieved and read the complete root `debug.log`, 41,992 bytes / 603 lines, blob `887bab5769387d4c64beba2e897ff2083d66a6df`; verified all six Go command exit markers.
+- [ ] `go test -race ./... -timeout=60s`: exit 1. Six `WARNING: DATA RACE` reports remain in `internal/interpreter`; `TestReferencedClassLookupSynchronizesWithRegistration` fails. Reports still converge on `EvaluationContext.newClassInstanceDefinition` at `class_runtime.go:1931–1935`, called through `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] The same all-package Race run fails `internal/runtime` with `fatal error: checkptr: pointer arithmetic result points to invalid allocation`. Stack: `AdoptNativeAutomationDispatchReference` (`automation_dispatch_reference_windows.go:65`) via `NativeAutomationByRefArgument.readNative` (`automation_byref_windows.go:414`), in `TestNativeAutomationByRefSyncRetainsRejectedDispatchUntilReleaseSucceeds` (`automation_byref_windows_test.go:436`).
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics. Keep these broad vet findings distinct from the specific checkptr failure.
+- [x] `go test -timeout=60s`: exit 0; root package PASS in 22.730s.
+- [x] `go test -race -timeout=60s`: exit 0; root package PASS in 43.070s. This is root-package-only validation.
+- [ ] `go test ./... -timeout=300s`: exit 0, but all 11 packages report `(cached)`; this is not fresh all-package verification and does not supersede the failed all-package Race run.
+- [x] `go vet`: exit 0.
+- [ ] P008 invocation-state Race and the separate Windows Automation checkptr issue remain unresolved. P008 remains P1 / in progress / 15%; no implementation or test-source changes were included in the incoming commit.
+
+### Work and validation limits
+- [x] Rechecked current `main`, branch list, root file inventory, complete log contents, explicit exit markers, incoming commit diff, and canonical plan.
+- [ ] No Go command was independently run. The execution container is `/`, not a Git worktree; `git rev-parse --show-toplevel` reports no repository, and `git ls-remote https://github.com/jilieryuyi/go-vba.git refs/heads/main` fails because `github.com` cannot be resolved. No coherent local checkout or Go execution environment is available; no production/test source was modified.
+- [ ] Do not make isolated GitHub Contents edits to the cross-module concurrency or unsafe-pointer implementation. Resume code changes only with a coherent checkout and executable Go environment. Do not inspect or use CI results.
+- [x] This entry incrementally reconciles the latest user log in the canonical plan; no CI information was inspected or used.
