@@ -9,6 +9,16 @@ Already up to date.
 
 ===== exit 0 =====
 
+===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
+PASS
+ok  	github.com/jilieryuyi/go-vba	36.809s
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go vet =====
+
+===== exit 0 =====
+
 ===== C:\Program Files\Git\bin\bash.exe -c go vet ./... =====
 internal\runtime\automation_bstr_windows.go:90:36: possible misuse of unsafe.Pointer
 internal\runtime\automation_byref_windows.go:148:101: possible misuse of unsafe.Pointer
@@ -222,15 +232,5 @@ ok  	github.com/jilieryuyi/go-vba/internal/semantic	(cached)
 ok  	github.com/jilieryuyi/go-vba/internal/source	(cached)
 ok  	github.com/jilieryuyi/go-vba/internal/token	(cached)
 ok  	github.com/jilieryuyi/go-vba/internal/typelib	(cached)
-
-===== exit 0 =====
-
-===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
-PASS
-ok  	github.com/jilieryuyi/go-vba	39.817s
-
-===== exit 0 =====
-
-===== C:\Program Files\Git\bin\bash.exe -c go vet =====
 
 ===== exit 0 =====
