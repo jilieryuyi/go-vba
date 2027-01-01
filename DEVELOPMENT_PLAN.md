@@ -1,3 +1,25 @@
+## 2027-01-01 — Review latest root debug.log (main 2955f1b)
+
+### Repository and log state
+- [x] Confirmed current `main` HEAD is `2955f1bc40de34580eb10674898e5b70c8b90431` (`debug test`), with parent `7ed7c580eccc9d29ca410572deab641ce663856e`.
+- [x] Compared the incoming commit: it changes only root `debug.log`; no source, test, or plan file changed.
+- [x] Enumerated repository root: `debug.log` is the only root `debug*.log` file (20,533 bytes / 232 lines; blob `02e69604f803d1478cad607ced0bb7666a813228`).
+- [x] Confirmed existing branches are `main` and the pre-existing `test/gosub-three-level-loop-boundaries`; no branch was created or switched.
+- [x] Read the complete current root `debug.log`. It records `git checkout .` exit 0 and a successful fast-forward `git pull` from `6d99146` to `7ed7c58`, containing only the preceding plan update.
+
+### Test results in the current log (user-provided; not independently executed)
+- [ ] `go vet ./...`: exit 1, with 197 `possible misuse of unsafe.Pointer` diagnostics, predominantly Windows Automation source and test files. This remains an unresolved diagnostic set; do not weaken vet/checkptr or alter Go/toolchain/project configuration.
+- [x] `go test ./... -timeout=300s`: exit 0, but all 11 package results are marked `(cached)`. This confirms a cached successful result only, not a fresh test run against current source.
+- [ ] The current log contains no `go test -race` command, no Race detector result, and no checkptr stack. Therefore this batch provides no new evidence that the previously observed interpreter races or Windows Automation checkptr failure have been fixed or re-triggered. Keep both earlier failures open; do not report them as newly reproduced by this log.
+
+### P008 and separate Windows Automation follow-up
+- [ ] P008 remains P1 / in progress / 15%; no implementation or test source changed in the latest commit. The invocation-state ownership migration is still outstanding.
+- [ ] Keep the Windows Automation pointer-provenance/checkptr issue separate from P008 and the broader vet diagnostics.
+- [ ] No source changes were made in this round. The current execution environment still cannot resolve `github.com` (`git ls-remote https://github.com/jilieryuyi/go-vba.git refs/heads/main` failed with `Could not resolve host: github.com`), so a coherent local checkout and local Go test execution are unavailable. Do not use isolated GitHub contents edits for the cross-file concurrency or unsafe-pointer fixes.
+- [x] Updated this canonical plan with the latest log evidence only. No CI results were inspected or used.
+
+---
+
 ## 2027-01-01 — Reconcile latest main debug.log (6d99146); P008 and Windows Automation checkptr failures persist
 
 ### Repository and latest root diagnostic log
