@@ -27967,3 +27967,28 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [ ] No Go command was independently run. The execution container is `/`, not a Git worktree; `git rev-parse --show-toplevel` reports no repository, and `git ls-remote https://github.com/jilieryuyi/go-vba.git refs/heads/main` fails because `github.com` cannot be resolved. No coherent local checkout or Go execution environment is available; no production/test source was modified.
 - [ ] Do not make isolated GitHub Contents edits to the cross-module concurrency or unsafe-pointer implementation. Resume code changes only with a coherent checkout and executable Go environment. Do not inspect or use CI results.
 - [x] This entry incrementally reconciles the latest user log in the canonical plan; no CI information was inspected or used.
+
+
+---
+
+## 2027-01-01 — Reconcile latest vet-only debug.log (main 4c5a63c)
+
+### Repository and user log
+- [x] Confirmed latest `main` commit is `4c5a63ceff0a88c3480fbfd0b361c4152287ffcd` (`debug test`); its only changed file is root `debug.log`.
+- [x] The complete log records `git checkout .` (exit 0), then `git pull` fast-forwarding from `f8832a1bd` to `67563825d` (exit 0), updating only `DEVELOPMENT_PLAN.md`; it then runs exactly one Go command: `go vet ./...` (exit 1).
+- [x] Root directory inventory contains `DEVELOPMENT_PLAN.md` and `debug.log`; no additional root `debug*.log` file was present.
+- [x] Existing branches remain `main` and `test/gosub-three-level-loop-boundaries`; no branch was created or switched.
+- [x] Retrieved complete `debug.log`: 19,793 bytes / 217 lines, blob `1d75a4bf9c22778425dd32cee4b48d12628bffb1`. The sole command has an explicit `===== exit 1 =====` marker.
+
+### Test and diagnostic interpretation
+- [ ] `go vet ./...`: user-run result exit 1, with 197 `possible misuse of unsafe.Pointer` diagnostics. The reported locations span Windows Automation production and test files, including `automation_dispatch_reference_windows.go:65`; this broad vet output is not itself proof that every diagnostic is a runtime defect.
+- [ ] This log contains no `go test` command, no Race run, and no runtime test result. Therefore it provides no new evidence that the previously observed Interpreter Race or Windows Automation checkptr failure has been fixed or reproduced in this round; those tracked issues remain unresolved pending targeted test evidence.
+- [ ] Do not conflate the 197 vet diagnostics with the previously observed specific checkptr crash in `TestNativeAutomationByRefSyncRetainsRejectedDispatchUntilReleaseSucceeds`. Preserve the full native ByRef value → dispatch adoption → release ownership analysis before any unsafe-pointer changes.
+- [ ] P008 remains P1 / in progress / 15%; the incoming commit changes only the diagnostic log, not implementation or tests.
+
+### Work and validation limits
+- [x] Rechecked latest `main`, branch list, root log inventory, complete log, command/exit marker, incoming commit file list, and canonical plan.
+- [ ] No Go test was run or reported in this round; do not claim test coverage or success from a vet-only log.
+- [ ] Rechecked execution environment: current directory `/` is not a Git worktree (`git rev-parse --show-toplevel` reports no repository), and `git ls-remote https://github.com/jilieryuyi/go-vba.git refs/heads/main` fails because `github.com` cannot be resolved. No coherent local checkout or Go execution environment is available; no production/test source was modified.
+- [ ] Do not make isolated GitHub Contents edits for cross-module concurrency or unsafe-pointer implementation. Resume implementation only with a coherent checkout and executable Go environment. Do not inspect or use CI results.
+- [x] Incrementally recorded this vet-only result in the canonical plan; no CI information was inspected or used.
