@@ -27844,3 +27844,34 @@ After a coherent execution-state migration, run the focused Class Race test 100 
 - [x] This entry is an incremental update to the canonical plan only; no CI information was inspected or used.
 
 ---
+
+## 2027-01-01 — Reconcile newest root debug.log (main c09c4a5)
+
+### Repository and incoming user commit
+- [x] Confirmed `main` HEAD is `c09c4a5fab8924c528ed794cc8336074b914e854` (`debug test`), parent `85c76807244a7529fcec09a6cfe2d043a6fe4d82`.
+- [x] Existing branches remain `main` and the pre-existing `test/gosub-three-level-loop-boundaries`; no branch was created or switched.
+- [x] Incoming commit changes only root `debug.log` (88 additions, 88 deletions); no production source, test source, or development-plan file changed.
+- [x] Confirmed the only root `debug*.log` is `debug.log`, 42,208 bytes, blob `1cddd59ac380ce40ee86075b6c6704a10f3b5c1e`.
+- [x] Read the complete log and verified each Go test/vet command against its following exit marker.
+
+### Latest user-provided test outcomes (not independently executed)
+- [x] `go test -timeout=60s`: exit 0; root package PASS in 30.644s.
+- [x] `go test -race -timeout=60s`: exit 0; root package PASS in 44.033s. This is root-package-only coverage.
+- [ ] `go test ./... -timeout=300s`: exit 0, but all 11 packages report `(cached)`; this is not fresh all-package validation.
+- [x] `go vet`: exit 0.
+- [ ] `go vet ./...`: exit 1 with 197 `possible misuse of unsafe.Pointer` diagnostics, predominantly in Windows Automation implementation and test files. Keep these broad vet diagnostics distinct from the specific checkptr failure.
+- [ ] `go test -race ./... -timeout=60s`: exit 1. Six `WARNING: DATA RACE` reports remain in `internal/interpreter`; `TestReferencedClassLookupSynchronizesWithRegistration` fails. Reports still converge on `EvaluationContext.newClassInstanceDefinition` at `class_runtime.go:1931–1935`, via `newReferencedClassInstanceInTarget` at `project_execution.go:532`.
+- [ ] The same all-package Race run fails `internal/runtime` with `fatal error: checkptr: pointer arithmetic result points to invalid allocation`. The stack remains in the Windows Automation ByRef → dispatch-reference adoption path, including `AdoptNativeAutomationDispatchReference` at `automation_dispatch_reference_windows.go:65` and `NativeAutomationByRefArgument.readNative` at `automation_byref_windows.go:414`.
+- [ ] P008 invocation-state Race and the separate Windows Automation checkptr issue remain unresolved. Root-only Race success and cached all-package results do not supersede the failures.
+
+### P008 and Windows Automation follow-up
+- [ ] P008 remains P1 / in progress / 15%; this incoming commit contains no implementation or test changes. Continue the coherent invocation-state ownership migration across constructor and procedure activation boundaries. Preserve nested construction, `Class_Initialize` Host callback re-entry, caller binding restoration, constructor rollback/cleanup retry, referenced-project lineage, GoSub/Resume continuation ownership, and Close admission ordering. Avoid constructor-only mutexes, global serialization, shallow Context copies, goroutine identity, and locks across VBA/Host callbacks.
+- [ ] Keep Windows Automation pointer-provenance/checkptr separate from P008 and the 197 broad vet diagnostics. Inspect the complete ByRef native value → dispatch adoption → release ownership path before changing unsafe-pointer handling.
+
+### Work and validation limits
+- [x] Rechecked latest `main`, branch list, root diagnostic-log inventory, complete `debug.log`, command exit markers, and incoming commit diff.
+- [ ] No Go command was independently run. The current container is `/`, not a Git worktree (`git rev-parse --show-toplevel` reports no repository), and `git ls-remote https://github.com/jilieryuyi/go-vba.git refs/heads/main` fails because `github.com` cannot be resolved. No coherent local checkout or Go execution environment is available; no production/test source was modified.
+- [ ] Do not use isolated GitHub Contents edits for the cross-module concurrency or unsafe-pointer fixes. Resume implementation only with a coherent checkout and executable Go environment. Do not inspect or use CI results.
+- [x] This entry is an incremental update to the canonical plan only; no CI information was inspected or used.
+
+---
