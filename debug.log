@@ -11,7 +11,7 @@ Already up to date.
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
 PASS
-ok  	github.com/jilieryuyi/go-vba	37.718s
+ok  	github.com/jilieryuyi/go-vba	44.618s
 
 ===== exit 0 =====
 
