@@ -12,57 +12,59 @@ Already up to date.
 ===== C:\Program Files\Git\bin\bash.exe -c go test -race -timeout=60s =====
 panic: test timed out after 1m0s
 	running tests:
-		TestHostArgumentTransactionRegistryWALConcurrentAppendAndCompactCheckpointConverge (1s)
+		TestWindowsStagingStoreReopenRecoveryWaitsForCrossProcessWriterLease (0s)
 
-goroutine 1404 [running]:
+goroutine 2309 [running]:
 testing.(*M).startAlarm.func1()
 	C:/Program Files/Go/src/testing/testing.go:2802 +0x605
 created by time.goFunc
 	C:/Program Files/Go/src/time/sleep.go:215 +0x45
 
 goroutine 1 [chan receive]:
-testing.(*T).Run(0xc000218000, {0x140f4495f, 0x52}, 0x140f4dae8)
+testing.(*T).Run(0xc000238000, {0x140f344a3, 0x44}, 0x140f4ec78)
 	C:/Program Files/Go/src/testing/testing.go:2109 +0xb56
-testing.runTests.func1(0xc000218000)
+testing.runTests.func1(0xc000238000)
 	C:/Program Files/Go/src/testing/testing.go:2585 +0x85
-testing.tRunner(0xc000218000, 0xc000043ad0)
+testing.tRunner(0xc000238000, 0xc000043ad0)
 	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
-testing.runTests({0x140edaa56, 0x1c}, {0x140edaa56, 0x1c}, 0xc00000a048, {0x140db77e0, 0x3e0, 0x3e0}, {0xc2c655612e280bd0, 0xdfd8f8955, ...})
+testing.runTests({0x140edaa56, 0x1c}, {0x140edaa56, 0x1c}, 0xc000236000, {0x140db77e0, 0x3e0, 0x3e0}, {0xc2c655a427649ee4, 0xdfb3ecac1, ...})
 	C:/Program Files/Go/src/testing/testing.go:2583 +0x9f8
-testing.(*M).Run(0xc0001440a0)
+testing.(*M).Run(0xc000232000)
 	C:/Program Files/Go/src/testing/testing.go:2443 +0xf4c
 main.main()
 	_testmain.go:2032 +0x165
 
-goroutine 1210 [syscall]:
-syscall.syscalln(0x0?, 0x1400f510d?, {0xc0011ee8a0?, 0x0?, 0x1400204ca?})
+goroutine 2338 [syscall]:
+syscall.syscalln(0xc000042e80?, 0x0?, {0xc000042ec0?, 0x6700000000?, 0x0?})
 	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
-syscall.SyscallN(0x7fffa1c627e0, {0xc0011ee8a0, 0xb, 0xb})
+syscall.SyscallN(0x7fffa0c17260, {0xc000042ec0, 0x3, 0x3})
 	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x45
-syscall.(*Proc).Call(0xc00019ea80, {0xc0011ee8a0, 0xb, 0xb})
-	C:/Program Files/Go/src/syscall/dll_windows.go:256 +0x65
-syscall.(*LazyProc).Call(0x140daa420, {0xc0011ee8a0, 0xb, 0xb})
-	C:/Program Files/Go/src/syscall/dll_windows.go:376 +0x72
-github.com/jilieryuyi/go-vba.openHostArgumentTransactionStoreEntryAtWithAccess(0xc000502050, {0xc0002eac00, 0x2d}, 0x100081)
-	D:/github/go-vba/host_argument_transaction_store_directory_windows.go:250 +0x428
-github.com/jilieryuyi/go-vba.openHostArgumentTransactionStoreEntryAt(...)
-	D:/github/go-vba/host_argument_transaction_store_directory_windows.go:228
-github.com/jilieryuyi/go-vba.openHostArgumentTransactionWALSnapshot(0xc000502050, {0xc0002022d0, 0x83})
-	D:/github/go-vba/host_argument_transaction_registry_wal_fs_windows.go:377 +0x97
-github.com/jilieryuyi/go-vba.statHostArgumentTransactionWALSnapshot(0xc000502050, {0xc0002022d0, 0x83})
-	D:/github/go-vba/host_argument_transaction_registry_wal_fs_windows.go:364 +0x68
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).refreshFromDiskIfChanged(0xc0001fe160)
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:338 +0x27c
-github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).Append(0xc0001fe160, {0x1, {0x140ec5ef6, 0x8}, {{0x140ec5df6, 0x8}, {0x140ecd65f, 0x12}, {0x140f2c898, 0x40}, ...}})
-	D:/github/go-vba/host_argument_transaction_registry_wal.go:233 +0x1ff
-github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALConcurrentAppendAndCompactCheckpointConverge(0xc000390400)
-	D:/github/go-vba/host_argument_test.go:28107 +0x119c
-testing.tRunner(0xc000390400, 0x140f4dae8)
+syscall.GetFileAttributesEx(0xc000315d40, 0x0, 0xc000043190)
+	C:/Program Files/Go/src/syscall/zsyscall_windows.go:750 +0x14b
+os.stat({0x140ec46f6, 0x4}, {0xc00022f110, 0x66}, 0x1)
+	C:/Program Files/Go/src/os/stat_windows.go:37 +0x413
+os.statNolog(...)
+	C:/Program Files/Go/src/os/stat_windows.go:127
+os.Stat({0xc00022f110, 0x66})
+	C:/Program Files/Go/src/os/stat.go:13 +0x55
+github.com/jilieryuyi/go-vba.verifyHostArgumentTransactionStagingRootIdentity({0xc00022f110, 0x66}, {0x140f60b68, 0xc000701500})
+	D:/github/go-vba/host_argument_transaction_staging_writer_lease.go:175 +0x5c
+github.com/jilieryuyi/go-vba.createHostArgumentTransactionStagingMarkerAtRoot({0xc00022f110, 0x66}, {0xc00032d727, 0x1a}, {0x140f60b68, 0xc000701500}, 0x180)
+	D:/github/go-vba/host_argument_transaction_staging_writer_marker_other.go:43 +0x1ee
+github.com/jilieryuyi/go-vba.acquireHostArgumentTransactionStagingWriterLease({0xc0006787e0, 0x66})
+	D:/github/go-vba/host_argument_transaction_staging_writer_lease.go:105 +0x133f
+github.com/jilieryuyi/go-vba.recoverHostArgumentTransactionStagingTemps({0xc0006787e0, 0x66}, {0x140f60b68, 0xc000136af0})
+	D:/github/go-vba/host_argument_transaction_store_directory_windows.go:431 +0xcf
+github.com/jilieryuyi/go-vba.OpenFileHostArgumentTransactionStagingStore({0xc0001b83c0, 0x66})
+	D:/github/go-vba/host_argument_transaction_staging_store.go:106 +0x65d
+github.com/jilieryuyi/go-vba.TestWindowsStagingStoreReopenRecoveryWaitsForCrossProcessWriterLease(0xc0003a3000)
+	D:/github/go-vba/host_argument_test.go:33291 +0xe7
+testing.tRunner(0xc0003a3000, 0x140f4ec78)
 	C:/Program Files/Go/src/testing/testing.go:2036 +0x1cb
 created by testing.(*T).Run in goroutine 1
 	C:/Program Files/Go/src/testing/testing.go:2101 +0xb2b
 exit status 2
-FAIL	github.com/jilieryuyi/go-vba	60.219s
+FAIL	github.com/jilieryuyi/go-vba	60.180s
 
 ===== exit 1 =====
 
@@ -281,3 +283,15 @@ internal\runtime\automation_typelib_native_windows_test.go:52:15: possible misus
 internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misuse of unsafe.Pointer
 
 ===== exit 1 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test -run '^TestHostArgumentTransactionRegistryWALConcurrentAppendAndCompactCheckpointConverge$' -count=1 -timeout=60s =====
+PASS
+ok  	github.com/jilieryuyi/go-vba	2.725s
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test -race -run '^TestHostArgumentTransactionRegistryWALConcurrentAppendAndCompactCheckpointConverge$' -count=1 -timeout=60s =====
+PASS
+ok  	github.com/jilieryuyi/go-vba	1.641s
+
+===== exit 0 =====
